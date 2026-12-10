@@ -243,8 +243,8 @@ function renderRequirements(items, matched) {
   if (!items?.length) return '<div class="empty-state compact">Không có yêu cầu trong nhóm này.</div>';
   return items.map(item => `<div class="requirement-item">
     <strong>${escapeHtml(item.name)}</strong>
-    <div class="requirement-meta"><span>${escapeHtml(labels[item.category] || item.category || 'Yêu cầu khác')}</span><span class="priority-pill ${item.priority === 'nice_to_have' ? 'nice' : ''}">${item.priority === 'nice_to_have' ? 'Nice-to-have' : 'Must-have'}</span></div>
-    ${matched && item.evidence ? `<p class="requirement-evidence">CV minh chứng: ${escapeHtml(item.evidence)}</p>` : ''}
+   <div class="requirement-meta"><span>${escapeHtml(labels[item.category] || item.category || 'Yêu cầu khác')}</span><span class="priority-pill ${item.priority === 'nice_to_have' ? 'nice' : ''}">${item.priority === 'nice_to_have' ? 'Nice-to-have' : 'Must-have'}</span>${item.coverage > 0 && item.coverage < 100 ? `<span class="${matched ? 'partial-pill' : 'coverage-pill'}">${matched ? 'Đạt ngưỡng' : 'Chưa đạt ngưỡng'} · ${escapeHtml(item.coverage)}%</span>` : ''}</div>
+    ${item.evidence && (matched || item.coverage > 0) ? `<p class="requirement-evidence">${matched ? 'CV minh chứng' : 'Bằng chứng trong CV'}: ${escapeHtml(item.evidence)}</p>` : ''}
   </div>`).join('');
 }
 
@@ -267,6 +267,7 @@ function renderAnalysis(record) {
   const score = Math.max(0, Math.min(100, Number(result.matchScore) || 0));
   const matched = result.matchedRequirements || (result.matchedSkills || []).map(name => ({ name, category: 'technical_skills', priority: 'must_have' }));
   const missing = result.missingRequirements || (result.missingSkills || []).map(name => ({ name, category: 'technical_skills', priority: 'must_have' }));
+  const improvements = result.improvementRequirements || missing;
   const breakdownEntries = Object.entries(result.breakdown || {}).filter(([, value]) => value.total > 0);
   const breakdown = breakdownEntries.length
     ? breakdownEntries.map(([category, value]) => `<div class="breakdown-row"><span>${escapeHtml(labels[category] || category)}</span><span class="progress-track"><span class="progress-fill" style="width:${Math.max(0, Math.min(100, value.score || 0))}%"></span></span><span class="breakdown-score">${value.score ?? '—'}%</span></div>`).join('')
@@ -291,8 +292,8 @@ function renderAnalysis(record) {
   const requiredScore = result.totalMustHaveCount
     ? `<div class="must-have-score"><strong>Đáp ứng ${result.matchedMustHaveCount || 0}/${result.totalMustHaveCount} yêu cầu bắt buộc</strong><span>${result.mustHaveScore ?? 0}%</span></div>`
     : '';
-  const moreButton = missing.length
-    ? `<button type="button" class="button button-secondary more-recommendations-button" data-action="more-recommendations" data-id="${escapeHtml(record.id)}">＋ Thêm đề xuất học tập</button><p class="recommendation-help">Tìm thêm tài liệu phù hợp với từng kỹ năng còn thiếu.</p>`
+  const moreButton = improvements.length
+    ? `<button type="button" class="button button-secondary more-recommendations-button" data-action="more-recommendations" data-id="${escapeHtml(record.id)}">＋ Thêm đề xuất học tập</button><p class="recommendation-help">Tìm thêm tài liệu để củng cố các yêu cầu chưa đạt 100%.</p>`
     : '';
   const cv = state.cvs.find(item => item.id === record.cv_id);
   const jd = state.jds.find(item => item.id === record.jd_id);
@@ -302,10 +303,11 @@ function renderAnalysis(record) {
       <div class="score-summary">
         <h2 class="score-title">${score >= 75 ? 'Rất có tiềm năng' : score >= 50 ? 'Đang trên đà phù hợp' : 'Cơ hội để phát triển'}</h2>
         <p class="score-subtitle">${escapeHtml(cv?.name || `CV #${record.cv_id}`)} · ${escapeHtml(jd?.title || `JD #${record.jd_id}`)}</p>
+        ${result.roleAlignment?.label ? `<p class="score-role-alignment">Khớp vai trò ${escapeHtml(result.roleAlignment.label)}</p>` : ''}
       </div>
       <div class="score-metrics">
         <div class="score-metric"><strong>${matched.length}</strong><span>Đã đáp ứng</span></div>
-        <div class="score-metric"><strong>${missing.length}</strong><span>Còn thiếu</span></div>
+        <div class="score-metric"><strong>${missing.length}</strong><span>Còn thiếu / chưa đủ</span></div>
         <div class="score-metric"><strong>${result.mustHaveScore ?? 0}%</strong><span>Yêu cầu bắt buộc</span></div>
       </div>
     </article>
@@ -318,7 +320,7 @@ function renderAnalysis(record) {
       </div>
       <div class="breakdown-section"><h3>Mức độ theo nhóm</h3><div class="breakdown-list">${breakdown}</div></div>
     </article>
-    <article class="result-panel recommendation-panel"><h3>Lộ trình cải thiện</h3><p class="result-caption">Đề xuất dựa trên các yêu cầu còn thiếu của vị trí này.</p>${recommendations}${moreButton}<p class="result-note">Nguồn đề xuất: ${escapeHtml(result.recommendationProvider || 'rule-based')}. ${escapeHtml(result.note || '')}</p></article>`;
+    <article class="result-panel recommendation-panel"><h3>Lộ trình cải thiện</h3><p class="result-caption">Gợi ý củng cố các yêu cầu chưa đạt trọn vẹn, kể cả mục đã đạt ngưỡng 50%.</p>${recommendations}${moreButton}<p class="result-note">Nguồn đề xuất: ${escapeHtml(result.recommendationProvider || 'rule-based')}. ${escapeHtml(result.note || '')}</p></article>`;
   $('#analysis-result').hidden = false;
   $('#analysis-placeholder').hidden = true;
 }

@@ -54,14 +54,14 @@ paths:
         '404': { description: Analysis not found }
   /analyses/{id}/skill-gaps:
     get:
-      summary: Get missing skills and requirements
+      summary: Get requirements below the 50 percent match threshold
       parameters:
         - in: path
           name: id
           required: true
           schema: { type: integer, minimum: 1 }
       responses:
-        '200': { description: Skill gaps }
+        '200': { description: Unmet requirements plus all remaining improvement requirements }
         '400': { description: Invalid analysis identifier }
         '404': { description: Analysis not found }
         '409': { description: Analysis is not completed }
@@ -109,6 +109,14 @@ components:
           type: object
           properties:
             matchScore: { type: integer, minimum: 0, maximum: 100 }
+            requirementScore: { type: integer, minimum: 0, maximum: 100, description: Requirement score; items at 50 percent coverage count as met }
+            roleAlignment:
+              type: object
+              properties:
+                candidateRole: { type: string, enum: [frontend, backend], nullable: true }
+                targetRole: { type: string, enum: [frontend, backend], nullable: true }
+                score: { type: integer, enum: [0, 100], nullable: true }
+                label: { type: string, nullable: true, example: FE ↔ FE }
             mustHaveScore: { type: integer, minimum: 0, maximum: 100, nullable: true }
             matchedMustHaveCount: { type: integer }
             totalMustHaveCount: { type: integer }
@@ -117,6 +125,8 @@ components:
             missingSkills: { type: array, items: { type: string } }
             matchedRequirements: { type: array, items: { type: object } }
             missingRequirements: { type: array, items: { type: object } }
+            improvementRequirements: { type: array, items: { type: object } }
+            partiallyMatchedRequirements: { type: array, items: { type: object } }
             recommendations:
               type: array
               items:
@@ -125,6 +135,7 @@ components:
                   - $ref: '#/components/schemas/Recommendation'
             recommendationProvider: { type: string }
             breakdown: { type: object }
+            note: { type: string }
         error: { type: string, nullable: true }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

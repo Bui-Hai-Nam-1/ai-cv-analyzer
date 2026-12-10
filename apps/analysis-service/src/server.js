@@ -67,8 +67,8 @@ async function createAiRecommendations(result, jd, existingRecommendations = [],
   const baseUrl = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Number(process.env.AI_TIMEOUT_MS || 180000));
-  const missingRequirements = result.missingRequirements.slice(0, 20);
-  const gapsByName = new Map(missingRequirements.map(item => [normalizeText(item.name), item]));
+  const improvementRequirements = (result.improvementRequirements || result.missingRequirements).slice(0, 20);
+  const gapsByName = new Map(improvementRequirements.map(item => [normalizeText(item.name), item]));
   const existingTitles = existingRecommendations.map(item => typeof item === 'string' ? item : item?.title).filter(Boolean);
   try {
     const response = await fetch(`${baseUrl}/chat/completions`, {
@@ -91,7 +91,7 @@ async function createAiRecommendations(result, jd, existingRecommendations = [],
                 ? 'Generate up to five additional, meaningfully different suggestions. Avoid every existing title; prefer uncovered gaps and otherwise propose a different way to learn or demonstrate a listed gap.'
                 : 'Generate one useful recommendation for each listed gap.',
               jobTitle: jd.title,
-              missingRequirements,
+              missingRequirements: improvementRequirements,
               existingRecommendationTitles: additional ? existingTitles : []
             })
           }
@@ -110,7 +110,7 @@ async function createAiRecommendations(result, jd, existingRecommendations = [],
       const item = typeof raw === 'string' ? { title: raw, action: raw } : raw;
       if (!item || typeof item !== 'object') continue;
       const requirement = gapsByName.get(normalizeText(item.requirement))
-        || missingRequirements[index % Math.max(1, missingRequirements.length)];
+        || improvementRequirements[index % Math.max(1, improvementRequirements.length)];
       if (!requirement) continue;
       const fallback = buildRuleBasedRecommendations([requirement])[0];
       const suggestedTitle = typeof item.title === 'string' ? item.title.trim() : '';
@@ -130,6 +130,18 @@ async function createAiRecommendations(result, jd, existingRecommendations = [],
       });
       seenTitles.add(normalizeText(title));
       if (recommendations.length >= (additional ? 5 : 20)) break;
+    }
+    if (!additional) {
+      const coveredRequirements = new Set(recommendations.map(item => normalizeText(item.requirement)));
+      for (const requirement of improvementRequirements) {
+        if (recommendations.length >= 20) break;
+        const key = normalizeText(requirement.name);
+        if (coveredRequirements.has(key)) continue;
+        const fallback = buildRuleBasedRecommendations([requirement])[0];
+        fallback.source = 'rule-based-fallback';
+        recommendations.push(fallback);
+        coveredRequirements.add(key);
+      }
     }
     if (!recommendations.length) throw new Error('AI provider returned no unique recommendation');
     return recommendations;
@@ -176,7 +188,7 @@ app.post('/analyses', async (req, res) => {
       getWithRetry(`${jdBase}/jds/${jdId}`)
     ]);
     const result = buildAnalysis(cv, jd);
-    if (process.env.OPENAI_API_KEY && result.missingRequirements.length) {
+    if (process.env.OPENAI_API_KEY && (result.improvementRequirements || result.missingRequirements).length) {
       result.recommendations = await createAiRecommendations(result, jd);
       result.recommendationProvider = process.env.OPENAI_MODEL || 'gpt-4o-mini';
     }
@@ -251,7 +263,8 @@ app.get('/analyses/:id/skill-gaps', async (req, res) => {
     res.json({
       analysisId: result.rows[0].id,
       missingSkills: result.rows[0].result.missingSkills || [],
-      missingRequirements: result.rows[0].result.missingRequirements || []
+      missingRequirements: result.rows[0].result.missingRequirements || [],
+      improvementRequirements: result.rows[0].result.improvementRequirements || result.rows[0].result.missingRequirements || []
     });
   } catch (error) {
     console.error('Analysis skill gap lookup failed:', error.message);
@@ -287,7 +300,8 @@ app.post('/analyses/:id/recommendations/more', async (req, res) => {
       return res.status(409).json({ error: 'ANALYSIS_NOT_COMPLETED', status: existing.rows[0].status });
     }
     const result = existing.rows[0].result;
-    if (!result.missingRequirements?.length) {
+    const improvementRequirements = result.improvementRequirements || result.missingRequirements || [];
+    if (!improvementRequirements.length) {
       return res.status(409).json({ error: 'NO_SKILL_GAPS', message: 'CV đã đáp ứng các yêu cầu được trích xuất.' });
     }
     let additions;
@@ -295,7 +309,7 @@ app.post('/analyses/:id/recommendations/more', async (req, res) => {
       const jd = await getWithRetry(`${jdBase}/jds/${existing.rows[0].jd_id}`);
       additions = await createAiRecommendations(result, jd, result.recommendations || [], true);
     } else {
-      additions = buildMoreRecommendations(result.missingRequirements, result.recommendations || []);
+      additions = buildMoreRecommendations(improvementRequirements, result.recommendations || []);
     }
     if (!additions.length) {
       return res.status(409).json({
