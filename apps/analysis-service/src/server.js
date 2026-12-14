@@ -1,5 +1,6 @@
 const express = require('express');
 const { Pool } = require('pg');
+const { createHttpClient } = require('./http-client');
 const {
   buildAnalysis,
   buildMoreRecommendations,
@@ -28,39 +29,135 @@ function localizeDuration(value) {
   return `${match[1]}${match[2] ? `–${match[2]}` : ''} ${unit} (ước tính)`;
 }
 
+const http = createHttpClient({
+  timeoutMs,
+  retries,
+  breakerOptions: {
+    failureThreshold: Number(process.env.CB_FAILURE_THRESHOLD || 3),
+    resetTimeoutMs: Number(process.env.CB_RESET_TIMEOUT_MS || 10000)
+  }
+});
+const MAX_ATTEMPTS = Number(process.env.ANALYSIS_MAX_ATTEMPTS || 5);
+const RECONCILE_INTERVAL_MS = Number(process.env.RECONCILE_INTERVAL_MS || 30000);
+const inProgress = new Set();
+
 async function init() {
   await pool.query(`CREATE TABLE IF NOT EXISTS analyses (
     id SERIAL PRIMARY KEY, cv_id INTEGER NOT NULL, jd_id INTEGER NOT NULL,
     status TEXT NOT NULL, result JSONB, error TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW()
   )`);
+  await pool.query('ALTER TABLE analyses ADD COLUMN IF NOT EXISTS attempts INTEGER NOT NULL DEFAULT 0');
 }
 
-async function getWithRetry(url) {
-  let lastError;
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+function getWithRetry(url) {
+  return http.getJson(url);
+}
+
+// Maps an error from the multi-step flow to an HTTP status and error code.
+function describeError(error) {
+  if (error.code === 'AI_RECOMMENDATION_FAILED') {
+    return { status: 502, code: 'AI_RECOMMENDATION_FAILED', message: 'Không thể tạo đề xuất bằng AI. Vui lòng kiểm tra cấu hình AI và thử lại.' };
+  }
+  if (error.status === 404) {
+    return { status: 404, code: 'RELATED_RESOURCE_NOT_FOUND', message: 'CV hoặc JD được chọn không tồn tại.' };
+  }
+  if (error.status >= 400 && error.status < 500) {
+    return { status: 422, code: 'RELATED_RESOURCE_INVALID', message: 'Service phụ thuộc từ chối dữ liệu CV/JD được yêu cầu.' };
+  }
+  if (error.code === 'CIRCUIT_OPEN') {
+    return { status: 503, code: 'UPSTREAM_CIRCUIT_OPEN', message: 'Service phụ thuộc đang lỗi liên tục; tạm ngắt gọi để bảo vệ hệ thống. Phân tích được giữ ở trạng thái PENDING và sẽ tự thử lại.' };
+  }
+  if (error.status === 504) {
+    return { status: 504, code: 'UPSTREAM_TIMEOUT', message: 'Service phụ thuộc phản hồi quá thời gian. Phân tích được giữ ở trạng thái PENDING và sẽ tự thử lại.' };
+  }
+  if (error.status === 503) {
+    return { status: 503, code: 'UPSTREAM_UNAVAILABLE', message: 'Service phụ thuộc không khả dụng. Phân tích được giữ ở trạng thái PENDING và sẽ tự thử lại.' };
+  }
+  return { status: 500, code: 'INTERNAL_ERROR', message: 'Không thể hoàn tất phân tích.' };
+}
+
+// A business error (4xx from CV/JD) or an AI failure is a final outcome -> FAILED.
+// An infrastructure error (503/504, open circuit) leaves the outcome unknown -> PENDING.
+function isFinalFailure(error) {
+  return (error.status >= 400 && error.status < 500) || error.code === 'AI_RECOMMENDATION_FAILED';
+}
+
+// Multi-step flow: (1) read CV from CV Service, (2) read JD from JD Service,
+// (3) score + recommendations, (4) persist COMPLETED. Steps 1-2 are reads, so
+// nothing has to be compensated on failure; the record state carries the outcome.
+async function runAnalysis(analysisId, cvId, jdId) {
+  if (inProgress.has(analysisId)) {
+    const error = new Error('ANALYSIS_IN_PROGRESS');
+    error.code = 'ANALYSIS_IN_PROGRESS';
+    throw error;
+  }
+  inProgress.add(analysisId);
+  try {
+    await pool.query('UPDATE analyses SET attempts=attempts+1, updated_at=NOW() WHERE id=$1', [analysisId]);
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      if (response.status >= 400 && response.status < 500) {
-        const error = new Error(`UPSTREAM_BUSINESS_${response.status}`);
-        error.status = response.status;
-        throw error;
+      const [cv, jd] = await Promise.all([
+        getWithRetry(`${cvBase}/cvs/${cvId}`),
+        getWithRetry(`${jdBase}/jds/${jdId}`)
+      ]);
+      const result = buildAnalysis(cv, jd);
+      if (process.env.OPENAI_API_KEY && (result.improvementRequirements || result.missingRequirements).length) {
+        result.recommendations = await createAiRecommendations(result, jd);
+        result.recommendationProvider = process.env.OPENAI_MODEL || 'gpt-4o-mini';
       }
-      if (!response.ok) throw new Error(`UPSTREAM_HTTP_${response.status}`);
-      return await response.json();
+      const saved = await pool.query(
+        `UPDATE analyses SET status='COMPLETED', result=$1, error=NULL, updated_at=NOW()
+         WHERE id=$2 RETURNING *`,
+        [JSON.stringify(result), analysisId]
+      );
+      return saved.rows[0];
     } catch (error) {
-      if (error.status && error.status < 500) throw error;
-      lastError = error;
-      if (attempt < retries) await new Promise(resolve => setTimeout(resolve, 150 * (attempt + 1)));
-    } finally {
-      clearTimeout(timer);
+      const final = isFinalFailure(error);
+      const exhausted = !final && await attemptsExhausted(analysisId);
+      const status = final || exhausted ? 'FAILED' : 'PENDING';
+      try {
+        await pool.query(
+          'UPDATE analyses SET status=$1, error=$2, updated_at=NOW() WHERE id=$3',
+          [status, exhausted ? `${error.message} (đã thử ${MAX_ATTEMPTS} lần)` : error.message, analysisId]
+        );
+      } catch (updateError) {
+        console.error('Failed to persist analysis state:', updateError.message);
+      }
+      error.analysisStatus = status;
+      throw error;
+    }
+  } finally {
+    inProgress.delete(analysisId);
+  }
+}
+
+async function attemptsExhausted(analysisId) {
+  const row = await pool.query('SELECT attempts FROM analyses WHERE id=$1', [analysisId]);
+  return (row.rows[0]?.attempts || 0) >= MAX_ATTEMPTS;
+}
+
+// Background reconciliation: PENDING analyses are retried until they complete,
+// fail with a business error, or reach MAX_ATTEMPTS.
+async function reconcilePending() {
+  let rows;
+  try {
+    ({ rows } = await pool.query(
+      `SELECT id, cv_id, jd_id FROM analyses
+       WHERE status='PENDING' AND updated_at < NOW() - INTERVAL '10 seconds'
+       ORDER BY updated_at LIMIT 5`
+    ));
+  } catch (error) {
+    console.error('Reconcile query failed:', error.message);
+    return;
+  }
+  for (const row of rows) {
+    try {
+      await runAnalysis(row.id, row.cv_id, row.jd_id);
+      console.log(`Reconciled analysis ${row.id}: COMPLETED`);
+    } catch (error) {
+      console.log(`Reconcile analysis ${row.id}: ${error.analysisStatus || 'skipped'} (${error.message})`);
     }
   }
-  const error = new Error(lastError?.name === 'AbortError' ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_UNAVAILABLE');
-  error.status = lastError?.name === 'AbortError' ? 504 : 503;
-  throw error;
 }
 
 async function createAiRecommendations(result, jd, existingRecommendations = [], additional = false) {
@@ -160,14 +257,28 @@ function validId(id) {
 }
 
 app.get('/health', async (_req, res) => {
+  const dependencies = http.breakers();
   try {
     await pool.query('SELECT 1');
-    res.json({ service: 'analysis-service', status: 'ok', database: 'ok' });
+    res.json({ service: 'analysis-service', status: 'ok', database: 'ok', circuitBreakers: dependencies });
   } catch (error) {
     console.error('Analysis health check failed:', error.message);
-    res.status(503).json({ service: 'analysis-service', status: 'degraded', database: 'unavailable' });
+    res.status(503).json({ service: 'analysis-service', status: 'degraded', database: 'unavailable', circuitBreakers: dependencies });
   }
 });
+
+function sendFlowError(res, error, analysisId) {
+  if (error.code === 'ANALYSIS_IN_PROGRESS') {
+    return res.status(409).json({ error: 'ANALYSIS_IN_PROGRESS', analysisId, message: 'Phân tích này đang được xử lý.' });
+  }
+  const { status, code, message } = describeError(error);
+  return res.status(status).json({
+    error: code,
+    analysisId: analysisId || null,
+    status: analysisId ? (error.analysisStatus || 'PENDING') : undefined,
+    message
+  });
+}
 
 app.post('/analyses', async (req, res) => {
   const cvId = Number(req.body?.cvId);
@@ -183,50 +294,29 @@ app.post('/analyses', async (req, res) => {
       [cvId, jdId, 'PENDING']
     );
     analysisId = created.rows[0].id;
-    const [cv, jd] = await Promise.all([
-      getWithRetry(`${cvBase}/cvs/${cvId}`),
-      getWithRetry(`${jdBase}/jds/${jdId}`)
-    ]);
-    const result = buildAnalysis(cv, jd);
-    if (process.env.OPENAI_API_KEY && (result.improvementRequirements || result.missingRequirements).length) {
-      result.recommendations = await createAiRecommendations(result, jd);
-      result.recommendationProvider = process.env.OPENAI_MODEL || 'gpt-4o-mini';
-    }
-    const saved = await pool.query(
-      `UPDATE analyses SET status='COMPLETED', result=$1, updated_at=NOW()
-       WHERE id=$2 RETURNING *`,
-      [JSON.stringify(result), analysisId]
-    );
-    return res.status(201).json(saved.rows[0]);
+    const saved = await runAnalysis(analysisId, cvId, jdId);
+    return res.status(201).json(saved);
   } catch (error) {
-    const failed = error.status === 404 || (error.status >= 400 && error.status < 500)
-      || error.code === 'AI_RECOMMENDATION_FAILED';
-    if (analysisId && failed) {
-      try {
-        await pool.query(
-          `UPDATE analyses SET status='FAILED', error=$1, updated_at=NOW() WHERE id=$2`,
-          [error.message, analysisId]
-        );
-      } catch (updateError) {
-        console.error('Failed to persist analysis failure:', updateError);
-      }
-    }
     console.error('Analysis creation failed:', error.message);
-    const status = error.status || 503;
-    return res.status(status).json({
-      error: error.code === 'AI_RECOMMENDATION_FAILED'
-        ? 'AI_RECOMMENDATION_FAILED'
-        : status === 504
-          ? 'UPSTREAM_TIMEOUT'
-          : status === 404
-            ? 'RELATED_RESOURCE_NOT_FOUND'
-            : 'UPSTREAM_UNAVAILABLE',
-      analysisId: analysisId || null,
-      status: analysisId ? (failed ? 'FAILED' : 'PENDING') : undefined,
-      message: error.code === 'AI_RECOMMENDATION_FAILED'
-        ? 'Không thể tạo đề xuất bằng AI. Vui lòng kiểm tra cấu hình AI và thử lại.'
-        : 'Không thể hoàn tất phân tích do dữ liệu liên quan hoặc service phụ thuộc không khả dụng.'
-    });
+    return sendFlowError(res, error, analysisId);
+  }
+});
+
+app.post('/analyses/:id/retry', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(400).json({ error: 'INVALID_ANALYSIS_ID' });
+  try {
+    const existing = await pool.query('SELECT id,cv_id,jd_id,status FROM analyses WHERE id=$1', [req.params.id]);
+    if (!existing.rowCount) return res.status(404).json({ error: 'ANALYSIS_NOT_FOUND' });
+    const record = existing.rows[0];
+    if (record.status === 'COMPLETED') {
+      return res.status(409).json({ error: 'ANALYSIS_ALREADY_COMPLETED', message: 'Phân tích đã hoàn tất, không cần chạy lại.' });
+    }
+    await pool.query('UPDATE analyses SET status=$1, attempts=0 WHERE id=$2', ['PENDING', record.id]);
+    const saved = await runAnalysis(record.id, record.cv_id, record.jd_id);
+    return res.json(saved);
+  } catch (error) {
+    console.error('Analysis retry failed:', error.message);
+    return sendFlowError(res, error, Number(req.params.id));
   }
 });
 
@@ -331,21 +421,22 @@ app.post('/analyses/:id/recommendations/more', async (req, res) => {
     });
   } catch (error) {
     console.error('Additional recommendation generation failed:', error);
-    const status = error.status || (error.code === 'AI_RECOMMENDATION_FAILED' ? 502 : 503);
+    const { status, code } = describeError(error);
     return res.status(status).json({
-      error: error.code === 'AI_RECOMMENDATION_FAILED'
-        ? 'AI_RECOMMENDATION_FAILED'
-        : status === 504
-          ? 'UPSTREAM_TIMEOUT'
-          : 'UPSTREAM_UNAVAILABLE',
+      error: code,
       message: error.code === 'AI_RECOMMENDATION_FAILED'
         ? 'Không thể tạo thêm đề xuất bằng AI. Vui lòng thử lại sau.'
-        : 'Không thể tải dữ liệu JD hoặc service phụ thuộc đang không khả dụng.'
+        : status === 404
+          ? 'JD của phân tích này không còn tồn tại.'
+          : 'Không thể tải dữ liệu JD hoặc service phụ thuộc đang không khả dụng.'
     });
   }
 });
 
-init().then(() => app.listen(port, () => console.log(`Analysis Service listening on ${port}`)))
+init().then(() => {
+  app.listen(port, () => console.log(`Analysis Service listening on ${port}`));
+  if (RECONCILE_INTERVAL_MS > 0) setInterval(reconcilePending, RECONCILE_INTERVAL_MS).unref();
+})
   .catch(error => {
     console.error('Analysis DB init failed', error);
     process.exit(1);

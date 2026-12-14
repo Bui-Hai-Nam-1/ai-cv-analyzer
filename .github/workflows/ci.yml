@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api-gateway, cv-service, jd-service, analysis-service]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+
+  integration-tests:
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Start the whole system with one command
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Run Postman collection through the gateway
+        run: >
+          npx --yes newman run postman/AI-CV-Analyzer.postman_collection.json
+          --working-dir postman --reporters cli
+          --timeout-request 60000
+      - name: Fault experiments (after)
+        run: node scripts/fault-test.js after
+      - name: Upload fault results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fault-results
+          path: docs/fault-results-*.md
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop
+        if: always()
+        run: docker compose down -v
