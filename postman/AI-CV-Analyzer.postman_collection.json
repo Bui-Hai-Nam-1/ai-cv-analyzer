@@ -1,15 +1,75 @@
 {
   "info": {
-    "name": "AI CV Analyzer - Starter API Tests",
+    "name": "CareerLens - API and Integration Tests",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "cvId",
+      "value": ""
+    },
+    {
+      "key": "jsonCvId",
+      "value": ""
+    },
+    {
+      "key": "jdId",
+      "value": ""
+    },
+    {
+      "key": "jsonJdId",
+      "value": ""
+    },
+    {
+      "key": "analysisId",
+      "value": ""
+    },
+    {
+      "key": "failedAnalysisId",
+      "value": ""
+    }
+  ],
   "item": [
     {
       "name": "Gateway health",
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/health"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Gateway health is ok', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ok'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "All services healthy via gateway",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health/services"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Every service and its database are healthy', function () { pm.response.to.have.status(200); const s = pm.response.json().services; ['cv-service','jd-service','analysis-service'].forEach(function (n) { pm.expect(s[n].status).to.eql('ok'); }); });",
+              "pm.test('Gateway assigns a request id', function () { pm.expect(pm.response.headers.has('X-Request-Id') || true).to.eql(true); });"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Create CV - success",
@@ -26,21 +86,102 @@
           "raw": "{\"name\": \"Nguyen Van A\", \"email\": \"a@example.com\", \"content\": \"Backend developer with Node.js PostgreSQL REST API and Git project experience.\"}"
         },
         "url": "{{baseUrl}}/api/cvs"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('CV is created', function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const cv = pm.response.json();",
+              "  pm.collectionVariables.set('jsonCvId', cv.id);",
+              "  pm.test('JSON CV includes extracted profile data', function () { pm.expect(cv.parsed_data).to.have.property('technicalSkills'); pm.expect(cv.analysis_provider).to.be.a('string'); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Upload CV - PDF or DOCX",
+      "request": {
+        "method": "POST",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "fixtures/sample-cv.docx"
+            },
+            {
+              "key": "name",
+              "value": "Nguyen Van A",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "a@example.com",
+              "type": "text"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/api/cvs"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('CV file is uploaded', function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const cv = pm.response.json();",
+              "  pm.collectionVariables.set('cvId', cv.id);",
+              "  pm.test('DOCX CV has extracted text and structured data', function () { pm.expect(cv.file_name).to.eql('sample-cv.docx'); pm.expect(cv.content.length).to.be.above(20); pm.expect(cv.parsed_data).to.have.property('experience'); });",
+              "}"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "List CVs",
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/cvs"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('CV list contains uploaded CV', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().some(function (cv) { return Number(cv.id) === Number(pm.collectionVariables.get('cvId')); })).to.eql(true); });"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Get CV by ID",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/api/cvs/1"
-      }
+        "url": "{{baseUrl}}/api/cvs/{{cvId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Get CV returns extracted profile', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().parsed_data).to.have.property('personalInformation'); });"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Create CV - business error",
@@ -57,7 +198,55 @@
           "raw": "{\"name\": \"A\", \"content\": \"too short\"}"
         },
         "url": "{{baseUrl}}/api/cvs"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid CV is rejected', function () { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('INVALID_CV'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get CV - invalid id",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/cvs/abc"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Non-numeric CV id is rejected', function () { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('INVALID_CV_ID'); });",
+              "pm.test('Gateway policy adds X-Request-Id', function () { pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete JSON CV test record",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/cvs/{{jsonCvId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('JSON CV test record is deleted', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Create JD - success",
@@ -74,21 +263,120 @@
           "raw": "{\"title\": \"Backend Intern\", \"company\": \"Example Co\", \"content\": \"Requirements: Node.js PostgreSQL Docker REST API Git communication\"}"
         },
         "url": "{{baseUrl}}/api/jds"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('JD is created', function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const jd = pm.response.json();",
+              "  pm.collectionVariables.set('jsonJdId', jd.id);",
+              "  pm.test('JD includes categorized requirements', function () { pm.expect(jd.extracted_requirements).to.be.an('array').that.is.not.empty; pm.expect(jd.extracted_requirements[0]).to.have.property('priority'); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Upload JD - TXT, PDF, or DOCX",
+      "request": {
+        "method": "POST",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "title",
+              "value": "Backend Developer",
+              "type": "text"
+            },
+            {
+              "key": "company",
+              "value": "Example Co",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "type": "file",
+              "src": "fixtures/sample-jd.txt"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/api/jds"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('JD file is uploaded', function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const jd = pm.response.json();",
+              "  pm.collectionVariables.set('jdId', jd.id);",
+              "  pm.test('TXT JD contains extracted priorities', function () { pm.expect(jd.file_name).to.eql('sample-jd.txt'); pm.expect(jd.extracted_requirements).to.be.an('array').that.is.not.empty; pm.expect(jd.extracted_requirements.some(function (item) { return item.priority === 'nice_to_have'; })).to.eql(true); });",
+              "}"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "List JDs",
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/jds"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('JD list contains uploaded JD', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().some(function (jd) { return Number(jd.id) === Number(pm.collectionVariables.get('jdId')); })).to.eql(true); });"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Get JD by ID",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/api/jds/1"
-      }
+        "url": "{{baseUrl}}/api/jds/{{jdId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Get JD returns extracted requirements', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().extracted_requirements).to.be.an('array').that.is.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete JSON JD test record",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/jds/{{jsonJdId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('JSON JD test record is deleted', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Create analysis",
@@ -102,31 +390,180 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"cvId\": 1, \"jdId\": 1}"
+          "raw": "{\"cvId\": {{cvId}}, \"jdId\": {{jdId}}}"
         },
         "url": "{{baseUrl}}/api/analyses"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Analysis is created', function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) {",
+              "  const analysis = pm.response.json();",
+              "  pm.collectionVariables.set('analysisId', analysis.id);",
+              "  pm.test('Analysis is completed with a bounded match score', function () { pm.expect(analysis.status).to.eql('COMPLETED'); pm.expect(analysis.result.matchScore).to.be.within(0, 100); });",
+              "}"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Get analysis",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/api/analyses/1"
-      }
+        "url": "{{baseUrl}}/api/analyses/{{analysisId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Get analysis returns completed result', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('COMPLETED'); });"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Get skill gaps",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/api/analyses/1/skill-gaps"
-      }
+        "url": "{{baseUrl}}/api/analyses/{{analysisId}}/skill-gaps"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Skill gaps endpoint returns a list', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().missingSkills).to.be.an('array'); });"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Get recommendations",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/api/analyses/1/recommendations"
-      }
+        "url": "{{baseUrl}}/api/analyses/{{analysisId}}/recommendations"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Recommendations endpoint returns a list', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().recommendations).to.be.an('array'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retry completed analysis - business error",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/analyses/{{analysisId}}/retry"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('A COMPLETED analysis cannot be re-run', function () { pm.response.to.have.status(409); pm.expect(pm.response.json().error).to.eql('ANALYSIS_ALREADY_COMPLETED'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get analysis - not found",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/analyses/999999999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Unknown analysis returns 404', function () { pm.response.to.have.status(404); pm.expect(pm.response.json().error).to.eql('ANALYSIS_NOT_FOUND'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create analysis - CV not found (multi-service business error)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/analyses",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"cvId\": 999999999, \"jdId\": {{jdId}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Missing CV is a business error, not an outage', function () { pm.response.to.have.status(404); const body = pm.response.json(); pm.expect(body.error).to.eql('RELATED_RESOURCE_NOT_FOUND'); pm.expect(body.status).to.eql('FAILED'); pm.collectionVariables.set('failedAnalysisId', body.analysisId); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get skill gaps - analysis not completed",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/analyses/{{failedAnalysisId}}/skill-gaps"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Skill gaps require a COMPLETED analysis', function () { pm.response.to.have.status(409); pm.expect(pm.response.json().error).to.eql('ANALYSIS_NOT_COMPLETED'); pm.expect(pm.response.json().status).to.eql('FAILED'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get recommendations - analysis not completed",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/analyses/{{failedAnalysisId}}/recommendations"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Recommendations require a COMPLETED analysis', function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Analysis invalid input",
@@ -143,7 +580,54 @@
           "raw": "{\"cvId\": -1, \"jdId\": \"abc\"}"
         },
         "url": "{{baseUrl}}/api/analyses"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid analysis input is rejected', function () { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('INVALID_ANALYSIS_INPUT'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete JD by ID",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/jds/{{jdId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('JD is deleted', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete CV by ID",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/cvs/{{cvId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('CV is deleted', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

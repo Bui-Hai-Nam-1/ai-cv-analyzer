@@ -1,0 +1,12 @@
+# Debug only: publish each business service on the host.
+# docker compose -f docker-compose.yml -f docker-compose.debug.yml up
+services:
+  cv-service:
+    ports:
+      - "${CV_SERVICE_PORT:-3001}:3001"
+  jd-service:
+    ports:
+      - "${JD_SERVICE_PORT:-3002}:3002"
+  analysis-service:
+    ports:
+      - "${ANALYSIS_SERVICE_PORT:-3003}:3003"
