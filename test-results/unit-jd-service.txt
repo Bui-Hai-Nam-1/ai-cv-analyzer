@@ -1,0 +1,32 @@
+✔ heuristic extraction separates requirements and classifies categories (3.555291ms)
+✔ normalization applies supported priority and category defaults (0.206948ms)
+✔ heuristic extraction carries a preferred section priority to its bullet list (0.375845ms)
+✔ JD category classification recognizes common technical and non-technical requirements (0.103231ms)
+✔ [BUG-002] the job title above the first section is not extracted as a requirement (2.887931ms)
+✔ [BUG-003] an Experience section after Nice-to-have is must_have again (0.333743ms)
+✔ [BUG-004] bullets under Responsibilities and Benefits are skipped (0.872766ms)
+✔ a JD with no headings still extracts every line (0.138402ms)
+✔ duplicate requirements keep the must_have version (0.085184ms)
+✔ unknown requirements fall back to the "other" category (0.049088ms)
+✔ TXT extraction reads UTF-8 Vietnamese text and rejects unsupported extensions (0.661203ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 273.819213
+ℹ start of coverage report
+ℹ --------------------------------------------------------------------------
+ℹ file                   | line % | branch % | funcs % | uncovered lines
+ℹ --------------------------------------------------------------------------
+ℹ src                    |        |          |         | 
+ℹ  jd-processing.js      |  74.58 |    87.80 |   81.82 | 92 131-165 167-175
+ℹ test                   |        |          |         | 
+ℹ  jd-processing.test.js | 100.00 |   100.00 |  100.00 | 
+ℹ  regression.test.js    | 100.00 |   100.00 |  100.00 | 
+ℹ --------------------------------------------------------------------------
+ℹ all files              |  84.75 |    90.20 |   93.10 | 
+ℹ --------------------------------------------------------------------------
+ℹ end of coverage report
