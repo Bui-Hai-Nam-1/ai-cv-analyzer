@@ -40,8 +40,8 @@ function normalizeText(value) {
   return String(value || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
     .toLowerCase()
+    .replace(/đ/g, 'd') // BUG-007: lowercase first so an uppercase "Đ" is not dropped
     .replace(/\bback[\s-]+end\b/g, 'backend')
     .replace(/\bfront[\s-]+end\b/g, 'frontend')
     .replace(/\bmy\s+sql\b/g, 'mysql')
@@ -144,7 +144,7 @@ function requirementCoverage(cvText, requirement, candidateExperienceMonths = 0)
   const clauses = normalizedRequirement.split(/\s+and\s+/);
   const mandatoryTerms = [];
   const alternativeGroups = [];
-  const isMeaningful = token => !genericSkillWords.has(token) && !/^\d+(?:\.\d+)?\+?$/.test(token);
+  const isMeaningful = token => !genericSkillWords.has(token) && !Object.hasOwn(numberWords, token) && !/^\d+(?:\.\d+)?\+?$/.test(token);
   for (const clause of clauses) {
     const alternatives = clause.split(/\s+or\s+/).map(option =>
       [...new Set(option.split(' ').filter(isMeaningful))]
@@ -195,8 +195,12 @@ function requirementCoverage(cvText, requirement, candidateExperienceMonths = 0)
   return { coverage, matchedTerms, missingTerms };
 }
 
+// BUG-005: JDs often spell the number ("Two years ..."); map English number words to digits.
+const numberWords = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const numberWordPattern = new RegExp(`\\b(${Object.keys(numberWords).join('|')})\\b`, 'g');
+
 function requiredExperienceYears(value) {
-  const text = normalizeText(value);
+  const text = normalizeText(value).replace(numberWordPattern, word => String(numberWords[word]));
   const range = text.match(/\b(\d+)\s+(\d+)\s+(?:years?|nam)\b/);
   if (range) return Number(range[1]);
   const minimum = text.match(/\b(?:at least|minimum|min)\s+(\d+)\s+(?:years?|nam)\b/);
@@ -205,7 +209,7 @@ function requiredExperienceYears(value) {
   return single ? Number(single[1]) : null;
 }
 
-function experienceMonths(cv) {
+function experienceMonths(cv, contentText = '') {
   const experiences = Array.isArray(cv?.experience) ? cv.experience : [];
   const parseMonth = value => {
     const match = String(value || '').match(/\b(\d{1,2})[/-](\d{4})\b/);
@@ -218,7 +222,15 @@ function experienceMonths(cv) {
     const end = parseMonth(item.endDate);
     return start !== null && end !== null && end >= start ? sum + end - start + 1 : sum;
   }, 0);
-  return datedMonths;
+  if (datedMonths) return datedMonths;
+  // BUG-005: heuristic CV parsing leaves startDate/endDate empty, so fall back to
+  // "MM/YYYY - MM/YYYY" ranges written in the CV text itself.
+  return [...String(contentText || '').matchAll(/\b(\d{1,2}[/-]\d{4})\s*[-–]\s*(\d{1,2}[/-]\d{4})\b/g)]
+    .reduce((sum, match) => {
+      const start = parseMonth(match[1]);
+      const end = parseMonth(match[2]);
+      return start !== null && end !== null && end >= start ? sum + end - start + 1 : sum;
+    }, 0);
 }
 
 function findEvidence(cv, matchedTerms) {
@@ -328,13 +340,15 @@ function buildMoreRecommendations(missingRequirements, existingRecommendations) 
 
   for (const requirement of missingRequirements) {
     const key = normalizeText(requirement.name);
-    const variantIndex = countByRequirement.get(key) || 0;
-    if (variantIndex >= variants.length) continue;
-    const [title, action] = variants[variantIndex](requirement.name);
-    if (!titleSet.has(normalizeText(title))) {
-      additions.push(recommendationFor(requirement, title, action));
-      titleSet.add(normalizeText(title));
-    }
+    // BUG-008: pick the first variant not used yet instead of indexing by the
+    // existing count, which always skipped the first variant.
+    const next = variants.map(variant => variant(requirement.name))
+      .find(([title]) => !titleSet.has(normalizeText(title)));
+    if (!next) continue;
+    const [title, action] = next;
+    additions.push(recommendationFor(requirement, title, action));
+    titleSet.add(normalizeText(title));
+    countByRequirement.set(key, (countByRequirement.get(key) || 0) + 1);
     if (additions.length >= 5) break;
   }
   return additions;
@@ -344,7 +358,7 @@ function buildAnalysis(cv, jd) {
   const requirements = normalizeRequirements(jd.extracted_requirements);
   const activeRequirements = requirements.length ? requirements : extractRequirements(jd.content);
   const cvText = [cv.content, JSON.stringify(cv.parsed_data || {})].join(' ');
-  const candidateExperienceMonths = experienceMonths(cv.parsed_data || {});
+  const candidateExperienceMonths = experienceMonths(cv.parsed_data || {}, cv.content);
   const matchedRequirements = [];
   const missingRequirements = [];
   const improvementRequirements = [];

@@ -2,11 +2,7 @@ openapi: 3.0.3
 info:
   title: CareerLens API Gateway
   version: 1.1.0
-  description: >
-    Single entry point for CV, JD, and career match analysis APIs. The gateway
-    only routes and applies policies (X-Request-Id, JSON access log, per-IP rate
-    limit, body size limit, upstream timeout). Every /api response may also be
-    429 RATE_LIMITED, 413 REQUEST_TOO_LARGE, 503 UPSTREAM_UNAVAILABLE or 504 UPSTREAM_TIMEOUT.
+  description: Gateway for CV, JD, and career match analysis APIs.
 servers:
   - url: http://localhost:8080
 paths:
@@ -17,10 +13,10 @@ paths:
         '200': { description: Gateway is healthy }
   /health/services:
     get:
-      summary: Readiness of every downstream service (calls each GET /health with a 2 s timeout)
+      summary: Aggregated health of CV, JD and Analysis services and their databases
       responses:
-        '200': { description: All services are healthy }
-        '503': { description: At least one service is unavailable or timed out }
+        '200': { description: Every service is up and its database is ok }
+        '503': { description: At least one service is down or degraded (status = degraded) }
   /api/cvs:
     get:
       summary: List CV profiles
@@ -68,18 +64,6 @@ paths:
       responses:
         '204': { description: CV deleted }
         '404': { description: CV not found }
-  /api/cvs/{id}/reanalyze:
-    post:
-      summary: Reanalyze a saved CV
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer, minimum: 1 }
-      responses:
-        '200': { description: CV with refreshed structured data }
-        '404': { description: CV not found }
-        '502': { description: AI analysis failed }
   /api/cvs/{id}/file:
     get:
       summary: Download the original uploaded CV
@@ -91,6 +75,19 @@ paths:
       responses:
         '200': { description: Original PDF or DOCX file }
         '404': { description: CV file not found }
+  /api/cvs/{id}/reanalyze:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+    post:
+      summary: Reanalyze a saved CV from its extracted text
+      responses:
+        '200': { description: CV with refreshed structured data }
+        '400': { description: Invalid CV identifier }
+        '404': { description: CV not found }
+        '502': { description: AI analysis failed }
   /api/jds:
     get:
       summary: List job descriptions
@@ -184,20 +181,6 @@ paths:
       responses:
         '200': { description: Analysis found }
         '404': { description: Analysis not found }
-  /api/analyses/{id}/retry:
-    post:
-      summary: Re-run a PENDING or FAILED analysis
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer, minimum: 1 }
-      responses:
-        '200': { description: Analysis completed }
-        '404': { description: Analysis, CV or JD not found }
-        '409': { description: Analysis already COMPLETED or in progress }
-        '503': { description: Upstream unavailable }
-        '504': { description: Upstream timeout }
   /api/analyses/{id}/skill-gaps:
     get:
       summary: Get skill gaps and missing requirements
@@ -209,7 +192,6 @@ paths:
       responses:
         '200': { description: Skill gap result }
         '404': { description: Analysis not found }
-        '409': { description: Analysis is not COMPLETED }
   /api/analyses/{id}/recommendations:
     get:
       summary: Get career recommendations

@@ -1,0 +1,42 @@
+✔ TC-SYS-01 gateway health returns ok (34.740869ms)
+✔ TC-SYS-02 gateway serves the CareerLens web UI (6.323922ms)
+✔ TC-CV-01 create CV from JSON text (33.279063ms)
+✔ TC-CV-02 reject CV content shorter than 20 characters (8.876373ms)
+✔ TC-CV-03 reject malformed JSON body (10.146603ms)
+✔ TC-CV-04 upload DOCX CV and extract structured data (138.693126ms)
+✔ TC-CV-05 reject unsupported file type (.txt) with 415 (18.36001ms)
+✔ TC-CV-06 reject a renamed file whose content is not a real PDF (22.691011ms)
+✔ TC-CV-07 reject files larger than 10 MB with 413 (85.192757ms)
+✔ TC-CV-08 list CVs contains both new CVs (25.269213ms)
+✔ TC-CV-09 invalid and unknown CV ids return 400 and 404 (14.17364ms)
+✔ TC-CV-10 download the original DOCX file (7.562013ms)
+✔ TC-CV-11 inline preview is refused for DOCX (5.15908ms)
+✔ TC-CV-12 a text-only CV has no original file (11.614796ms)
+✔ TC-CV-13 reanalyze a saved CV (5.859791ms)
+✔ TC-JD-01 create JD from text with prioritized requirements (9.445878ms)
+✔ TC-JD-02 reject JD without a title (4.580184ms)
+✔ TC-JD-03 upload JD as TXT (sample fixture) (9.333608ms)
+✔ TC-JD-04 reject unsupported JD file type (6.82526ms)
+✔ TC-JD-05 reanalyze JD and get it by id (13.098977ms)
+✔ TC-AN-01 analyze CV vs JD and store a COMPLETED result (16.420802ms)
+✔ TC-AN-02 reject invalid analysis input (4.685153ms)
+✔ TC-AN-03 unknown CV gives 404 and a FAILED record (9.536106ms)
+✔ TC-AN-04 skill gaps / recommendations of a FAILED analysis return 409 (8.27249ms)
+✔ TC-AN-05 get analysis by id, list, and 404 for unknown id (22.417118ms)
+✔ TC-AN-06 skill gaps endpoint returns missing and improvement lists (4.280411ms)
+✔ TC-AN-07 recommendations carry safe https learning links (4.544543ms)
+✔ TC-AN-08 "more recommendations" appends until no unique suggestion remains (409) (38.681189ms)
+✔ TC-AN-09 deprecated /api/analysis alias still works (10.36866ms)
+✔ TC-RES-01 [BUG-006] CV Service down → 503 and the analysis is FAILED, not stuck PENDING (420.253027ms)
+✔ TC-RES-02 slow CV Service → 504 UPSTREAM_TIMEOUT after retry (888.142674ms)
+✔ TC-RES-03 gateway returns 503 when an upstream service is unreachable (237.191236ms)
+✔ TC-DEL-01 delete JD then a second delete returns 404 (14.067587ms)
+✔ TC-DEL-02 delete CV also removes its stored file (19.289016ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2228.088143

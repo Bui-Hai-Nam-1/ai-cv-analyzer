@@ -1,0 +1,312 @@
+==============================================================================
+ CareerLens – AI CV Analyzer · BÁO CÁO KIỂM THỬ TỰ ĐỘNG
+ Thời gian chạy : 2026-12-11 23:18:55 +07
+ Node.js        : v22.23.5    Gateway: http://localhost:8080
+==============================================================================
+
+>>> [UNIT] cv-service : node --test --experimental-test-coverage
+✔ heuristic extraction fills contact details and categorized sections (4.151863ms)
+✔ normalization returns all public sections and discards malformed values (0.71439ms)
+✔ normalization separates soft skills and finds technical skills across CV evidence (0.571776ms)
+✔ heuristic extraction recognizes Vietnamese CV section headings (0.519852ms)
+✔ normalization removes unsupported date precision and recovers certificate years (0.254136ms)
+✔ normalization captures award evidence found inside education details (0.710415ms)
+✔ DOCX text extraction returns the CV text (173.537975ms)
+Warning: Indexing all PDF objects
+✔ corrupted or unsupported files raise CV_PARSE_FAILED (59.354679ms)
+✔ without OPENAI_API_KEY the CV is analyzed heuristically (2.540856ms)
+✔ placeholder values such as N/A and Unknown are stored as null (0.339203ms)
+✔ duplicate technical skills across sections are listed once (0.382151ms)
+✔ a CV with no recognizable sections still returns every public section (2.044325ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 501.68786
+ℹ start of coverage report
+ℹ ---------------------------------------------------------------------------
+ℹ file                   | line % | branch % | funcs % | uncovered lines
+ℹ ---------------------------------------------------------------------------
+ℹ src                    |        |          |         | 
+ℹ  cv-processing.js      |  86.67 |    89.47 |   93.75 | 198-199 235 254-290
+ℹ test                   |        |          |         | 
+ℹ  cv-processing.test.js | 100.00 |   100.00 |  100.00 | 
+ℹ  extra.test.js         | 100.00 |    88.89 |  100.00 | 
+ℹ ---------------------------------------------------------------------------
+ℹ all files              |  91.42 |    89.93 |   95.00 | 
+ℹ ---------------------------------------------------------------------------
+ℹ end of coverage report
+
+>>> [UNIT] jd-service : node --test --experimental-test-coverage
+✔ heuristic extraction separates requirements and classifies categories (3.555291ms)
+✔ normalization applies supported priority and category defaults (0.206948ms)
+✔ heuristic extraction carries a preferred section priority to its bullet list (0.375845ms)
+✔ JD category classification recognizes common technical and non-technical requirements (0.103231ms)
+✔ [BUG-002] the job title above the first section is not extracted as a requirement (2.887931ms)
+✔ [BUG-003] an Experience section after Nice-to-have is must_have again (0.333743ms)
+✔ [BUG-004] bullets under Responsibilities and Benefits are skipped (0.872766ms)
+✔ a JD with no headings still extracts every line (0.138402ms)
+✔ duplicate requirements keep the must_have version (0.085184ms)
+✔ unknown requirements fall back to the "other" category (0.049088ms)
+✔ TXT extraction reads UTF-8 Vietnamese text and rejects unsupported extensions (0.661203ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 273.819213
+ℹ start of coverage report
+ℹ --------------------------------------------------------------------------
+ℹ file                   | line % | branch % | funcs % | uncovered lines
+ℹ --------------------------------------------------------------------------
+ℹ src                    |        |          |         | 
+ℹ  jd-processing.js      |  74.58 |    87.80 |   81.82 | 92 131-165 167-175
+ℹ test                   |        |          |         | 
+ℹ  jd-processing.test.js | 100.00 |   100.00 |  100.00 | 
+ℹ  regression.test.js    | 100.00 |   100.00 |  100.00 | 
+ℹ --------------------------------------------------------------------------
+ℹ all files              |  84.75 |    90.20 |   93.10 | 
+ℹ --------------------------------------------------------------------------
+ℹ end of coverage report
+
+>>> [UNIT] analysis-service : node --test --experimental-test-coverage
+✔ match score weights required skills and uses structured CV data (7.355962ms)
+✔ matching does not count a skill that appears only as part of another word (0.549493ms)
+✔ matching recognizes a canonical skill inside an AI-expanded skill name (0.249746ms)
+✔ multi-skill requirements need evidence for every meaningful skill token (0.12949ms)
+✔ matching recognizes common plural forms without matching partial technology names (0.086138ms)
+✔ matching tolerates generic skill wording around a specific required technology (0.079066ms)
+✔ backend CV evidence earns partial credit for multi-skill JD requirements (7.622057ms)
+✔ a requirement at the 50 percent threshold is fulfilled but remains recommended for improvement (0.238241ms)
+✔ frontend role alignment contributes to the score for an FE CV and FE job (0.22081ms)
+✔ matching canonicalizes REST, MySQL, and backend spelling variants (0.186779ms)
+✔ alternative technologies use OR semantics without masking other requirements (0.165917ms)
+✔ preferred skills are split from required skills and still receive improvement suggestions (0.215653ms)
+✔ recommendation links prioritize local searches before international courses (0.410451ms)
+✔ more recommendations avoid topics already suggested (0.338276ms)
+✔ [BUG-005] spelled-out years are compared with date ranges in the CV text (4.380821ms)
+✔ [BUG-005] number words are not reported as missing skill terms (1.231652ms)
+✔ [BUG-007] normalizeText removes Vietnamese diacritics and canonicalizes aliases (0.162657ms)
+✔ C++ and C# tokens are kept intact during normalization (0.07407ms)
+✔ a JD without structured requirements falls back to line extraction (1.74119ms)
+✔ role mismatch (FE CV vs BE job) lowers the score through the 20 percent role weight (0.57002ms)
+✔ an empty JD yields a zero score without throwing (0.171875ms)
+✔ learning resource links are https and URL-encoded (1.14799ms)
+✔ [BUG-008] "more recommendations" stops after every variant has been used (0.878561ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 160.969391
+ℹ start of coverage report
+ℹ --------------------------------------------------------------------
+ℹ file                | line % | branch % | funcs % | uncovered lines
+ℹ --------------------------------------------------------------------
+ℹ src                 |        |          |         | 
+ℹ  matching.js        |  99.33 |    86.06 |   96.88 | 161-163
+ℹ test                |        |          |         | 
+ℹ  matching.test.js   | 100.00 |   100.00 |  100.00 | 
+ℹ  regression.test.js | 100.00 |   100.00 |  100.00 | 
+ℹ --------------------------------------------------------------------
+ℹ all files           |  99.61 |    87.87 |   97.80 | 
+ℹ --------------------------------------------------------------------
+ℹ end of coverage report
+
+>>> [E2E] API Gateway http://localhost:8080 : node --test tests/e2e/api.e2e.test.js
+✔ TC-SYS-01 gateway health returns ok (34.740869ms)
+✔ TC-SYS-02 gateway serves the CareerLens web UI (6.323922ms)
+✔ TC-CV-01 create CV from JSON text (33.279063ms)
+✔ TC-CV-02 reject CV content shorter than 20 characters (8.876373ms)
+✔ TC-CV-03 reject malformed JSON body (10.146603ms)
+✔ TC-CV-04 upload DOCX CV and extract structured data (138.693126ms)
+✔ TC-CV-05 reject unsupported file type (.txt) with 415 (18.36001ms)
+✔ TC-CV-06 reject a renamed file whose content is not a real PDF (22.691011ms)
+✔ TC-CV-07 reject files larger than 10 MB with 413 (85.192757ms)
+✔ TC-CV-08 list CVs contains both new CVs (25.269213ms)
+✔ TC-CV-09 invalid and unknown CV ids return 400 and 404 (14.17364ms)
+✔ TC-CV-10 download the original DOCX file (7.562013ms)
+✔ TC-CV-11 inline preview is refused for DOCX (5.15908ms)
+✔ TC-CV-12 a text-only CV has no original file (11.614796ms)
+✔ TC-CV-13 reanalyze a saved CV (5.859791ms)
+✔ TC-JD-01 create JD from text with prioritized requirements (9.445878ms)
+✔ TC-JD-02 reject JD without a title (4.580184ms)
+✔ TC-JD-03 upload JD as TXT (sample fixture) (9.333608ms)
+✔ TC-JD-04 reject unsupported JD file type (6.82526ms)
+✔ TC-JD-05 reanalyze JD and get it by id (13.098977ms)
+✔ TC-AN-01 analyze CV vs JD and store a COMPLETED result (16.420802ms)
+✔ TC-AN-02 reject invalid analysis input (4.685153ms)
+✔ TC-AN-03 unknown CV gives 404 and a FAILED record (9.536106ms)
+✔ TC-AN-04 skill gaps / recommendations of a FAILED analysis return 409 (8.27249ms)
+✔ TC-AN-05 get analysis by id, list, and 404 for unknown id (22.417118ms)
+✔ TC-AN-06 skill gaps endpoint returns missing and improvement lists (4.280411ms)
+✔ TC-AN-07 recommendations carry safe https learning links (4.544543ms)
+✔ TC-AN-08 "more recommendations" appends until no unique suggestion remains (409) (38.681189ms)
+✔ TC-AN-09 deprecated /api/analysis alias still works (10.36866ms)
+✔ TC-RES-01 [BUG-006] CV Service down → 503 and the analysis is FAILED, not stuck PENDING (420.253027ms)
+✔ TC-RES-02 slow CV Service → 504 UPSTREAM_TIMEOUT after retry (888.142674ms)
+✔ TC-RES-03 gateway returns 503 when an upstream service is unreachable (237.191236ms)
+✔ TC-DEL-01 delete JD then a second delete returns 404 (14.067587ms)
+✔ TC-DEL-02 delete CV also removes its stored file (19.289016ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2228.088143
+
+>>> [POSTMAN] newman run postman/AI-CV-Analyzer.postman_collection.json
+newman
+
+CareerLens - API and Integration Tests
+
+→ Gateway health
+  GET http://localhost:8080/health [200 OK, 274B, 15ms]
+  ✓  Gateway health is ok
+
+→ CV Service health
+  GET http://localhost:3001/health [200 OK, 289B, 5ms]
+  ✓  CV Service and database are healthy
+
+→ JD Service health
+  GET http://localhost:3002/health [200 OK, 289B, 3ms]
+  ✓  JD Service and database are healthy
+
+→ Analysis Service health
+  GET http://localhost:3003/health [200 OK, 295B, 3ms]
+  ✓  Analysis Service and database are healthy
+
+→ Create CV - success
+  POST http://localhost:8080/api/cvs [201 Created, 783B, 6ms]
+  ✓  CV is created
+  ✓  JSON CV includes extracted profile data
+
+→ Upload CV - PDF or DOCX
+  POST http://localhost:8080/api/cvs (node:3434) [DEP0044] DeprecationWarning: The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[201 Created, 1.68kB, 84ms]
+  ✓  CV file is uploaded
+  ✓  DOCX CV has extracted text and structured data
+
+→ List CVs
+  GET http://localhost:8080/api/cvs [200 OK, 2.24kB, 5ms]
+  ✓  CV list contains uploaded CV
+
+→ Get CV by ID
+  GET http://localhost:8080/api/cvs/19 [200 OK, 1.67kB, 4ms]
+  ✓  Get CV returns extracted profile
+
+→ Create CV - business error
+  POST http://localhost:8080/api/cvs [400 Bad Request, 350B, 4ms]
+  ✓  Invalid CV is rejected
+
+→ Delete JSON CV test record
+  DELETE http://localhost:8080/api/cvs/18 [204 No Content, 106B, 8ms]
+  ✓  JSON CV test record is deleted
+
+→ Create JD - success
+  POST http://localhost:8080/api/jds [201 Created, 612B, 5ms]
+  ✓  JD is created
+  ✓  JD includes categorized requirements
+
+→ Upload JD - TXT, PDF, or DOCX
+  POST http://localhost:8080/api/jds [201 Created, 1.52kB, 4ms]
+  ✓  JD file is uploaded
+  ✓  TXT JD contains extracted priorities
+
+→ List JDs
+  GET http://localhost:8080/api/jds [200 OK, 2.45kB, 4ms]
+  ✓  JD list contains uploaded JD
+
+→ Get JD by ID
+  GET http://localhost:8080/api/jds/20 [200 OK, 1.52kB, 6ms]
+  ✓  Get JD returns extracted requirements
+
+→ Delete JSON JD test record
+  DELETE http://localhost:8080/api/jds/19 [204 No Content, 106B, 3ms]
+  ✓  JSON JD test record is deleted
+
+→ Create analysis
+  POST http://localhost:8080/api/analyses [201 Created, 7.1kB, 9ms]
+  ✓  Analysis is created
+  ✓  Analysis is completed with a bounded match score
+
+→ Get analysis
+  GET http://localhost:8080/api/analyses/32 [200 OK, 7.09kB, 4ms]
+  ✓  Get analysis returns completed result
+
+→ Get skill gaps
+  GET http://localhost:8080/api/analyses/32/skill-gaps [200 OK, 1.17kB, 4ms]
+  ✓  Skill gaps endpoint returns a list
+
+→ Get recommendations
+  GET http://localhost:8080/api/analyses/32/recommendations [200 OK, 2.96kB, 4ms]
+  ✓  Recommendations endpoint returns a list
+
+→ Analysis invalid input
+  POST http://localhost:8080/api/analyses [400 Bad Request, 308B, 4ms]
+  ✓  Invalid analysis input is rejected
+
+→ Delete JD by ID
+  DELETE http://localhost:8080/api/jds/20 [204 No Content, 106B, 3ms]
+
+→ Delete CV by ID
+  DELETE http://localhost:8080/api/cvs/19 [204 No Content, 106B, 5ms]
+  ✓  CV is deleted
+
+┌─────────────────────────┬──────────────────┬─────────────────┐
+│                         │         executed │          failed │
+├─────────────────────────┼──────────────────┼─────────────────┤
+│              iterations │                1 │               0 │
+├─────────────────────────┼──────────────────┼─────────────────┤
+│                requests │               22 │               0 │
+├─────────────────────────┼──────────────────┼─────────────────┤
+│            test-scripts │               21 │               0 │
+├─────────────────────────┼──────────────────┼─────────────────┤
+│      prerequest-scripts │                0 │               0 │
+├─────────────────────────┼──────────────────┼─────────────────┤
+│              assertions │               26 │               0 │
+├─────────────────────────┴──────────────────┴─────────────────┤
+│ total run duration: 474ms                                    │
+├──────────────────────────────────────────────────────────────┤
+│ total data received: 28.69kB (approx)                        │
+├──────────────────────────────────────────────────────────────┤
+│ average response time: 8ms [min: 3ms, max: 84ms, s.d.: 16ms] │
+└──────────────────────────────────────────────────────────────┘
+
+>>> [UI] python tests/e2e/ui.e2e.py http://localhost:8080
+✔ TC-UI-01 dashboard loads, API status shows online
+✔ TC-UI-02 sidebar navigation switches views
+✔ TC-UI-03 client rejects unsupported CV extension (.txt)
+✔ TC-UI-04 upload DOCX CV with an XSS name; name is shown escaped
+✔ TC-UI-05 CV details expand and list extracted skills
+✔ TC-UI-06 JD text below 20 characters is blocked on the client
+✔ TC-UI-07 save JD from pasted text; requirement count shown
+✔ TC-UI-08 run analysis: score ring, matched/missing columns, BE ↔ BE
+✔ TC-UI-09 "Thêm đề xuất học tập" appends recommendation cards
+✔ TC-UI-10 recent analysis appears on dashboard and reopens
+✔ TC-UI-11 delete CV and JD after confirm dialog
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+
+==============================================================================
+ TỔNG HỢP
+==============================================================================
+ Unit - cv-service            12 pass / 0 fail
+ Unit - jd-service            11 pass / 0 fail
+ Unit - analysis-service      23 pass / 0 fail
+ E2E API (Gateway)            34 pass / 0 fail
+ Postman / Newman             26 pass / 0 fail (assertions)
+ UI (Playwright)              11 pass / 0 fail
+==============================================================================
+ KẾT LUẬN: TẤT CẢ TEST ĐỀU PASSED ✔

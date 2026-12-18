@@ -1,0 +1,34 @@
+✔ heuristic extraction fills contact details and categorized sections (4.151863ms)
+✔ normalization returns all public sections and discards malformed values (0.71439ms)
+✔ normalization separates soft skills and finds technical skills across CV evidence (0.571776ms)
+✔ heuristic extraction recognizes Vietnamese CV section headings (0.519852ms)
+✔ normalization removes unsupported date precision and recovers certificate years (0.254136ms)
+✔ normalization captures award evidence found inside education details (0.710415ms)
+✔ DOCX text extraction returns the CV text (173.537975ms)
+Warning: Indexing all PDF objects
+✔ corrupted or unsupported files raise CV_PARSE_FAILED (59.354679ms)
+✔ without OPENAI_API_KEY the CV is analyzed heuristically (2.540856ms)
+✔ placeholder values such as N/A and Unknown are stored as null (0.339203ms)
+✔ duplicate technical skills across sections are listed once (0.382151ms)
+✔ a CV with no recognizable sections still returns every public section (2.044325ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 501.68786
+ℹ start of coverage report
+ℹ ---------------------------------------------------------------------------
+ℹ file                   | line % | branch % | funcs % | uncovered lines
+ℹ ---------------------------------------------------------------------------
+ℹ src                    |        |          |         | 
+ℹ  cv-processing.js      |  86.67 |    89.47 |   93.75 | 198-199 235 254-290
+ℹ test                   |        |          |         | 
+ℹ  cv-processing.test.js | 100.00 |   100.00 |  100.00 | 
+ℹ  extra.test.js         | 100.00 |    88.89 |  100.00 | 
+ℹ ---------------------------------------------------------------------------
+ℹ all files              |  91.42 |    89.93 |   95.00 | 
+ℹ ---------------------------------------------------------------------------
+ℹ end of coverage report

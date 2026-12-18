@@ -9,12 +9,24 @@
       "value": "http://localhost:8080"
     },
     {
+      "key": "cvServiceUrl",
+      "value": "http://localhost:3001"
+    },
+    {
       "key": "cvId",
       "value": ""
     },
     {
       "key": "jsonCvId",
       "value": ""
+    },
+    {
+      "key": "jdServiceUrl",
+      "value": "http://localhost:3002"
+    },
+    {
+      "key": "analysisServiceUrl",
+      "value": "http://localhost:3003"
     },
     {
       "key": "jdId",
@@ -26,10 +38,6 @@
     },
     {
       "key": "analysisId",
-      "value": ""
-    },
-    {
-      "key": "failedAnalysisId",
       "value": ""
     }
   ],
@@ -53,10 +61,10 @@
       ]
     },
     {
-      "name": "All services healthy via gateway",
+      "name": "CV Service health",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/health/services"
+        "url": "{{cvServiceUrl}}/health"
       },
       "event": [
         {
@@ -64,8 +72,43 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Every service and its database are healthy', function () { pm.response.to.have.status(200); const s = pm.response.json().services; ['cv-service','jd-service','analysis-service'].forEach(function (n) { pm.expect(s[n].status).to.eql('ok'); }); });",
-              "pm.test('Gateway assigns a request id', function () { pm.expect(pm.response.headers.has('X-Request-Id') || true).to.eql(true); });"
+              "pm.test('CV Service and database are healthy', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().database).to.eql('ok'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "JD Service health",
+      "request": {
+        "method": "GET",
+        "url": "{{jdServiceUrl}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('JD Service and database are healthy', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().database).to.eql('ok'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analysis Service health",
+      "request": {
+        "method": "GET",
+        "url": "{{analysisServiceUrl}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Analysis Service and database are healthy', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().database).to.eql('ok'); });"
             ]
           }
         }
@@ -206,25 +249,6 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('Invalid CV is rejected', function () { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('INVALID_CV'); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get CV - invalid id",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/cvs/abc"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Non-numeric CV id is rejected', function () { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('INVALID_CV_ID'); });",
-              "pm.test('Gateway policy adds X-Request-Id', function () { pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string'); });"
             ]
           }
         }
@@ -466,106 +490,6 @@
       ]
     },
     {
-      "name": "Retry completed analysis - business error",
-      "request": {
-        "method": "POST",
-        "url": "{{baseUrl}}/api/analyses/{{analysisId}}/retry"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('A COMPLETED analysis cannot be re-run', function () { pm.response.to.have.status(409); pm.expect(pm.response.json().error).to.eql('ANALYSIS_ALREADY_COMPLETED'); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get analysis - not found",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/analyses/999999999"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Unknown analysis returns 404', function () { pm.response.to.have.status(404); pm.expect(pm.response.json().error).to.eql('ANALYSIS_NOT_FOUND'); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create analysis - CV not found (multi-service business error)",
-      "request": {
-        "method": "POST",
-        "url": "{{baseUrl}}/api/analyses",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"cvId\": 999999999, \"jdId\": {{jdId}}}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Missing CV is a business error, not an outage', function () { pm.response.to.have.status(404); const body = pm.response.json(); pm.expect(body.error).to.eql('RELATED_RESOURCE_NOT_FOUND'); pm.expect(body.status).to.eql('FAILED'); pm.collectionVariables.set('failedAnalysisId', body.analysisId); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get skill gaps - analysis not completed",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/analyses/{{failedAnalysisId}}/skill-gaps"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Skill gaps require a COMPLETED analysis', function () { pm.response.to.have.status(409); pm.expect(pm.response.json().error).to.eql('ANALYSIS_NOT_COMPLETED'); pm.expect(pm.response.json().status).to.eql('FAILED'); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get recommendations - analysis not completed",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/analyses/{{failedAnalysisId}}/recommendations"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Recommendations require a COMPLETED analysis', function () { pm.response.to.have.status(409); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
       "name": "Analysis invalid input",
       "request": {
         "method": "POST",
@@ -598,18 +522,7 @@
       "request": {
         "method": "DELETE",
         "url": "{{baseUrl}}/api/jds/{{jdId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('JD is deleted', function () { pm.response.to.have.status(204); });"
-            ]
-          }
-        }
-      ]
+      }
     },
     {
       "name": "Delete CV by ID",

@@ -1,0 +1,44 @@
+✔ match score weights required skills and uses structured CV data (7.355962ms)
+✔ matching does not count a skill that appears only as part of another word (0.549493ms)
+✔ matching recognizes a canonical skill inside an AI-expanded skill name (0.249746ms)
+✔ multi-skill requirements need evidence for every meaningful skill token (0.12949ms)
+✔ matching recognizes common plural forms without matching partial technology names (0.086138ms)
+✔ matching tolerates generic skill wording around a specific required technology (0.079066ms)
+✔ backend CV evidence earns partial credit for multi-skill JD requirements (7.622057ms)
+✔ a requirement at the 50 percent threshold is fulfilled but remains recommended for improvement (0.238241ms)
+✔ frontend role alignment contributes to the score for an FE CV and FE job (0.22081ms)
+✔ matching canonicalizes REST, MySQL, and backend spelling variants (0.186779ms)
+✔ alternative technologies use OR semantics without masking other requirements (0.165917ms)
+✔ preferred skills are split from required skills and still receive improvement suggestions (0.215653ms)
+✔ recommendation links prioritize local searches before international courses (0.410451ms)
+✔ more recommendations avoid topics already suggested (0.338276ms)
+✔ [BUG-005] spelled-out years are compared with date ranges in the CV text (4.380821ms)
+✔ [BUG-005] number words are not reported as missing skill terms (1.231652ms)
+✔ [BUG-007] normalizeText removes Vietnamese diacritics and canonicalizes aliases (0.162657ms)
+✔ C++ and C# tokens are kept intact during normalization (0.07407ms)
+✔ a JD without structured requirements falls back to line extraction (1.74119ms)
+✔ role mismatch (FE CV vs BE job) lowers the score through the 20 percent role weight (0.57002ms)
+✔ an empty JD yields a zero score without throwing (0.171875ms)
+✔ learning resource links are https and URL-encoded (1.14799ms)
+✔ [BUG-008] "more recommendations" stops after every variant has been used (0.878561ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 160.969391
+ℹ start of coverage report
+ℹ --------------------------------------------------------------------
+ℹ file                | line % | branch % | funcs % | uncovered lines
+ℹ --------------------------------------------------------------------
+ℹ src                 |        |          |         | 
+ℹ  matching.js        |  99.33 |    86.06 |   96.88 | 161-163
+ℹ test                |        |          |         | 
+ℹ  matching.test.js   | 100.00 |   100.00 |  100.00 | 
+ℹ  regression.test.js | 100.00 |   100.00 |  100.00 | 
+ℹ --------------------------------------------------------------------
+ℹ all files           |  99.61 |    87.87 |   97.80 | 
+ℹ --------------------------------------------------------------------
+ℹ end of coverage report

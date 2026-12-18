@@ -54,15 +54,37 @@ function normalizeRequirements(items) {
   return [...unique.values()];
 }
 
+// BUG-003: neutral sections (Experience, Education, ...) reset priority to must_have
+// instead of inheriting nice_to_have from a previous "Nice-to-have" block.
+const neutralHeadings = /^(?:(?:work\s+)?experience|education|languages?|certifications?|soft skills?|kinh nghiệm(?: làm việc)?|học vấn|ngoại ngữ|ngôn ngữ|yêu cầu(?: công việc| ứng viên)?|kỹ năng(?: chuyên môn)?)$/i;
+// BUG-004: bullets below these headings are not candidate requirements.
+const skippedHeadings = /^(?:responsibilities|about the role|about us|job description|what you(?:'|’)ll do|what we offer|benefits?|mô tả công việc|quyền lợi|phúc lợi)$/i;
+
+function parseLine(line) {
+  const clean = line.trim().replace(/^#+\s*/, '').replace(/^(?:[-*•]|\d+[.)])\s*/, '');
+  const colon = clean.match(/^([^:]{2,50})\s*:\s*(.*)$/);
+  const heading = colon ? colon[1].trim() : clean.replace(/:$/, '').trim();
+  const body = colon ? colon[2].trim() : clean;
+  const isHeading = requirementHeadings.test(heading) || neutralHeadings.test(heading) || skippedHeadings.test(heading)
+    || Boolean(colon && (preferredPattern.test(heading) || /\b(must[\s-]*have|required|requirements?)\b/i.test(heading)));
+  return { clean, colon, heading, body, isHeading };
+}
+
 function extractHeuristically(content) {
   let sectionPriority = 'must_have';
   const requirements = [];
-  for (const line of String(content || '').split(/\r?\n/)) {
-    const clean = line.trim().replace(/^#+\s*/, '').replace(/^(?:[-*•]|\d+[.)])\s*/, '');
-    if (!clean) continue;
-    const colon = clean.match(/^([^:]{2,50})\s*:\s*(.*)$/);
-    const heading = colon ? colon[1].trim() : clean.replace(/:$/, '').trim();
-    const body = colon ? colon[2].trim() : clean;
+  const lines = String(content || '').split(/\r?\n/).map(parseLine).filter(line => line.clean);
+  // BUG-002: when the JD has recognizable sections, lines before the first one
+  // (job title, company intro) are not requirements.
+  const hasSections = lines.some(line => line.isHeading);
+  let inSection = !hasSections;
+  let skipping = false;
+  for (const { colon, heading, body, isHeading } of lines) {
+    if (isHeading) {
+      inSection = true;
+      skipping = skippedHeadings.test(heading);
+    }
+    if (!inSection || skipping) continue;
     if (requirementHeadings.test(heading)) {
       sectionPriority = preferredPattern.test(heading) ? 'nice_to_have' : 'must_have';
       if (!colon || !body) continue;
@@ -70,8 +92,10 @@ function extractHeuristically(content) {
       sectionPriority = 'nice_to_have';
     } else if (colon && /\b(must[\s-]*have|required|requirements?)\b/i.test(heading)) {
       sectionPriority = 'must_have';
+    } else if (neutralHeadings.test(heading)) {
+      sectionPriority = 'must_have';
+      if (!colon || !body) continue;
     }
-    if (/^(?:responsibilities|about the role|job description|what you(?:'|’)ll do|what we offer|benefits?)$/i.test(heading)) continue;
     const linePriority = preferredPattern.test(`${heading} ${body}`) ? 'nice_to_have' : sectionPriority;
     const cleanBody = body.replace(/\(?\b(nice[\s-]*to[\s-]*have|preferred|preferably|bonus|optional|advantageous|desired)\b\)?/ig, '').trim();
     for (const part of cleanBody.split(/[;,|]/).map(value => value.trim()).filter(Boolean)) {

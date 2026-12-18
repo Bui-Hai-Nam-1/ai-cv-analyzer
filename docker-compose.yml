@@ -9,22 +9,16 @@ services:
       JD_SERVICE_URL: http://jd-service:3002
       ANALYSIS_SERVICE_URL: http://analysis-service:3003
       PROXY_TIMEOUT_MS: ${PROXY_TIMEOUT_MS:-190000}
-      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
     depends_on:
-      cv-service:
-        condition: service_healthy
-      jd-service:
-        condition: service_healthy
-      analysis-service:
-        condition: service_healthy
+      - cv-service
+      - jd-service
+      - analysis-service
     restart: unless-stopped
 
   cv-service:
     build: ./apps/cv-service
-    # No host port: clients must go through api-gateway.
-    # For debugging, use: docker compose -f docker-compose.yml -f docker-compose.debug.yml up
-    expose:
-      - "3001"
+    ports:
+      - "${CV_SERVICE_PORT:-3001}:3001"
     environment:
       PORT: 3001
       DATABASE_URL: postgres://${CV_DB_USER:-cv_user}:${CV_DB_PASSWORD:-cv_pass}@cv-db:5432/${CV_DB_NAME:-cv_db}
@@ -38,19 +32,12 @@ services:
         condition: service_healthy
     volumes:
       - cv_uploads:/app/uploads
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3001/health || exit 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
     restart: unless-stopped
 
   jd-service:
     build: ./apps/jd-service
-    # No host port: clients must go through api-gateway.
-    # For debugging, use: docker compose -f docker-compose.yml -f docker-compose.debug.yml up
-    expose:
-      - "3002"
+    ports:
+      - "${JD_SERVICE_PORT:-3002}:3002"
     environment:
       PORT: 3002
       DATABASE_URL: postgres://${JD_DB_USER:-jd_user}:${JD_DB_PASSWORD:-jd_pass}@jd-db:5432/${JD_DB_NAME:-jd_db}
@@ -61,19 +48,12 @@ services:
     depends_on:
       jd-db:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3002/health || exit 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
     restart: unless-stopped
 
   analysis-service:
     build: ./apps/analysis-service
-    # No host port: clients must go through api-gateway.
-    # For debugging, use: docker compose -f docker-compose.yml -f docker-compose.debug.yml up
-    expose:
-      - "3003"
+    ports:
+      - "${ANALYSIS_SERVICE_PORT:-3003}:3003"
     environment:
       PORT: 3003
       DATABASE_URL: postgres://${ANALYSIS_DB_USER:-analysis_user}:${ANALYSIS_DB_PASSWORD:-analysis_pass}@analysis-db:5432/${ANALYSIS_DB_NAME:-analysis_db}
@@ -85,10 +65,6 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
-      CB_FAILURE_THRESHOLD: ${CB_FAILURE_THRESHOLD:-3}
-      CB_RESET_TIMEOUT_MS: ${CB_RESET_TIMEOUT_MS:-10000}
-      RECONCILE_INTERVAL_MS: ${RECONCILE_INTERVAL_MS:-30000}
-      ANALYSIS_MAX_ATTEMPTS: ${ANALYSIS_MAX_ATTEMPTS:-5}
     depends_on:
       analysis-db:
         condition: service_healthy
@@ -96,11 +72,6 @@ services:
         condition: service_started
       jd-service:
         condition: service_started
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3003/health || exit 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
     restart: unless-stopped
 
   cv-db:

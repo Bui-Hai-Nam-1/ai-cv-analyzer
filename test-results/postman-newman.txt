@@ -1,0 +1,117 @@
+newman
+
+CareerLens - API and Integration Tests
+
+→ Gateway health
+  GET http://localhost:8080/health [200 OK, 274B, 15ms]
+  ✓  Gateway health is ok
+
+→ CV Service health
+  GET http://localhost:3001/health [200 OK, 289B, 5ms]
+  ✓  CV Service and database are healthy
+
+→ JD Service health
+  GET http://localhost:3002/health [200 OK, 289B, 3ms]
+  ✓  JD Service and database are healthy
+
+→ Analysis Service health
+  GET http://localhost:3003/health [200 OK, 295B, 3ms]
+  ✓  Analysis Service and database are healthy
+
+→ Create CV - success
+  POST http://localhost:8080/api/cvs [201 Created, 783B, 6ms]
+  ✓  CV is created
+  ✓  JSON CV includes extracted profile data
+
+→ Upload CV - PDF or DOCX
+  POST http://localhost:8080/api/cvs (node:3434) [DEP0044] DeprecationWarning: The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[201 Created, 1.68kB, 84ms]
+  ✓  CV file is uploaded
+  ✓  DOCX CV has extracted text and structured data
+
+→ List CVs
+  GET http://localhost:8080/api/cvs [200 OK, 2.24kB, 5ms]
+  ✓  CV list contains uploaded CV
+
+→ Get CV by ID
+  GET http://localhost:8080/api/cvs/19 [200 OK, 1.67kB, 4ms]
+  ✓  Get CV returns extracted profile
+
+→ Create CV - business error
+  POST http://localhost:8080/api/cvs [400 Bad Request, 350B, 4ms]
+  ✓  Invalid CV is rejected
+
+→ Delete JSON CV test record
+  DELETE http://localhost:8080/api/cvs/18 [204 No Content, 106B, 8ms]
+  ✓  JSON CV test record is deleted
+
+→ Create JD - success
+  POST http://localhost:8080/api/jds [201 Created, 612B, 5ms]
+  ✓  JD is created
+  ✓  JD includes categorized requirements
+
+→ Upload JD - TXT, PDF, or DOCX
+  POST http://localhost:8080/api/jds [201 Created, 1.52kB, 4ms]
+  ✓  JD file is uploaded
+  ✓  TXT JD contains extracted priorities
+
+→ List JDs
+  GET http://localhost:8080/api/jds [200 OK, 2.45kB, 4ms]
+  ✓  JD list contains uploaded JD
+
+→ Get JD by ID
+  GET http://localhost:8080/api/jds/20 [200 OK, 1.52kB, 6ms]
+  ✓  Get JD returns extracted requirements
+
+→ Delete JSON JD test record
+  DELETE http://localhost:8080/api/jds/19 [204 No Content, 106B, 3ms]
+  ✓  JSON JD test record is deleted
+
+→ Create analysis
+  POST http://localhost:8080/api/analyses [201 Created, 7.1kB, 9ms]
+  ✓  Analysis is created
+  ✓  Analysis is completed with a bounded match score
+
+→ Get analysis
+  GET http://localhost:8080/api/analyses/32 [200 OK, 7.09kB, 4ms]
+  ✓  Get analysis returns completed result
+
+→ Get skill gaps
+  GET http://localhost:8080/api/analyses/32/skill-gaps [200 OK, 1.17kB, 4ms]
+  ✓  Skill gaps endpoint returns a list
+
+→ Get recommendations
+  GET http://localhost:8080/api/analyses/32/recommendations [200 OK, 2.96kB, 4ms]
+  ✓  Recommendations endpoint returns a list
+
+→ Analysis invalid input
+  POST http://localhost:8080/api/analyses [400 Bad Request, 308B, 4ms]
+  ✓  Invalid analysis input is rejected
+
+→ Delete JD by ID
+  DELETE http://localhost:8080/api/jds/20 [204 No Content, 106B, 3ms]
+
+→ Delete CV by ID
+  DELETE http://localhost:8080/api/cvs/19 [204 No Content, 106B, 5ms]
+  ✓  CV is deleted
+
+┌─────────────────────────┬──────────────────┬─────────────────┐
+│                         │         executed │          failed │
+├─────────────────────────┼──────────────────┼─────────────────┤
+│              iterations │                1 │               0 │
+├─────────────────────────┼──────────────────┼─────────────────┤
+│                requests │               22 │               0 │
+├─────────────────────────┼──────────────────┼─────────────────┤
+│            test-scripts │               21 │               0 │
+├─────────────────────────┼──────────────────┼─────────────────┤
+│      prerequest-scripts │                0 │               0 │
+├─────────────────────────┼──────────────────┼─────────────────┤
+│              assertions │               26 │               0 │
+├─────────────────────────┴──────────────────┴─────────────────┤
+│ total run duration: 474ms                                    │
+├──────────────────────────────────────────────────────────────┤
+│ total data received: 28.69kB (approx)                        │
+├──────────────────────────────────────────────────────────────┤
+│ average response time: 8ms [min: 3ms, max: 84ms, s.d.: 16ms] │
+└──────────────────────────────────────────────────────────────┘

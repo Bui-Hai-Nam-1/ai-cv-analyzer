@@ -1,0 +1,14 @@
+✔ TC-UI-01 dashboard loads, API status shows online
+✔ TC-UI-02 sidebar navigation switches views
+✔ TC-UI-03 client rejects unsupported CV extension (.txt)
+✔ TC-UI-04 upload DOCX CV with an XSS name; name is shown escaped
+✔ TC-UI-05 CV details expand and list extracted skills
+✔ TC-UI-06 JD text below 20 characters is blocked on the client
+✔ TC-UI-07 save JD from pasted text; requirement count shown
+✔ TC-UI-08 run analysis: score ring, matched/missing columns, BE ↔ BE
+✔ TC-UI-09 "Thêm đề xuất học tập" appends recommendation cards
+✔ TC-UI-10 recent analysis appears on dashboard and reopens
+✔ TC-UI-11 delete CV and JD after confirm dialog
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
