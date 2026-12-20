@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/cvs/{{jsonCvId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: pm.test('JSON CV test record is deleted', function () { pm.response.to.have.status(204); });
+    language: text/javascript
+order: 10000

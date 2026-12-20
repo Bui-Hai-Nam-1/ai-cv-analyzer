@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/jds"
+method: GET
+scripts:
+  - type: afterResponse
+    code: pm.test('JD list contains uploaded JD', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().some(function (jd) { return Number(jd.id) === Number(pm.collectionVariables.get('jdId')); })).to.eql(true); });
+    language: text/javascript
+order: 13000

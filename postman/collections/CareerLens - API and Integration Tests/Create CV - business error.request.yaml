@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/api/cvs"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"name": "A", "content": "too short"}'
+scripts:
+  - type: afterResponse
+    code: pm.test('Invalid CV is rejected', function () { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('INVALID_CV'); });
+    language: text/javascript
+order: 9000

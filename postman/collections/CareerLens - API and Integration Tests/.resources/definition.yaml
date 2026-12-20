@@ -1,0 +1,12 @@
+$kind: collection
+description: ""
+variables:
+  baseUrl: http://localhost:8080
+  cvServiceUrl: http://localhost:3001
+  cvId: ""
+  jsonCvId: ""
+  jdServiceUrl: http://localhost:3002
+  analysisServiceUrl: http://localhost:3003
+  jdId: ""
+  jsonJdId: ""
+  analysisId: ""

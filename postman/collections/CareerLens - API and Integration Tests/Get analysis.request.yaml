@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/analyses/{{analysisId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: pm.test('Get analysis returns completed result', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('COMPLETED'); });
+    language: text/javascript
+order: 17000

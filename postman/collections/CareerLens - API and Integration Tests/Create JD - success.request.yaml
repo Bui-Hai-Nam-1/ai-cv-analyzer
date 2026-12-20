@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/jds"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"title": "Backend Intern", "company": "Example Co", "content": "Requirements: Node.js PostgreSQL Docker REST API Git communication"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('JD is created', function () { pm.response.to.have.status(201); });
+      if (pm.response.code === 201) {
+        const jd = pm.response.json();
+        pm.collectionVariables.set('jsonJdId', jd.id);
+        pm.test('JD includes categorized requirements', function () { pm.expect(jd.extracted_requirements).to.be.an('array').that.is.not.empty; pm.expect(jd.extracted_requirements[0]).to.have.property('priority'); });
+      }
+    language: text/javascript
+order: 11000

@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/cvs"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"name": "Nguyen Van A", "email": "a@example.com", "content": "Backend developer with Node.js PostgreSQL REST API and Git project experience."}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('CV is created', function () { pm.response.to.have.status(201); });
+      if (pm.response.code === 201) {
+        const cv = pm.response.json();
+        pm.collectionVariables.set('jsonCvId', cv.id);
+        pm.test('JSON CV includes extracted profile data', function () { pm.expect(cv.parsed_data).to.have.property('technicalSkills'); pm.expect(cv.analysis_provider).to.be.a('string'); });
+      }
+    language: text/javascript
+order: 5000

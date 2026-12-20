@@ -1,0 +1,14 @@
+# Use this workspace to collaborate
+workspace:
+  id: 0b36a26d-1f2f-48f4-8fb6-9ab50101eb74
+
+localResources:
+  specs:
+    - ../apps/analysis-service/openapi.yaml
+    - ../apps/api-gateway/openapi.yaml
+    - ../apps/cv-service/openapi.yaml
+    - ../apps/jd-service/openapi.yaml
+
+cloudResources:
+  collections:
+    ../postman/collections/CareerLens - API and Integration Tests: 2f719ca8-eac1-44c3-850f-9106dac1f6a3

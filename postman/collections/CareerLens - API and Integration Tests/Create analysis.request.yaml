@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/analyses"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"cvId": {{cvId}}, "jdId": {{jdId}}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Analysis is created', function () { pm.response.to.have.status(201); });
+      if (pm.response.code === 201) {
+        const analysis = pm.response.json();
+        pm.collectionVariables.set('analysisId', analysis.id);
+        pm.test('Analysis is completed with a bounded match score', function () { pm.expect(analysis.status).to.eql('COMPLETED'); pm.expect(analysis.result.matchScore).to.be.within(0, 100); });
+      }
+    language: text/javascript
+order: 16000

@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/cvs/{{cvId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: pm.test('Get CV returns extracted profile', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().parsed_data).to.have.property('personalInformation'); });
+    language: text/javascript
+order: 8000
