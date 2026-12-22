@@ -1,22 +1,21 @@
-Import `AI-CV-Analyzer.postman_collection.json` into Postman.
-The collection defaults to the local Gateway and service URLs (`8080`, `3001`,
-`3002`, and `3003`); override them for a different setup.
+Import `AI-CV-Analyzer.postman_collection.json` into Postman (or open the Git-synced
+folder `collections/CareerLens - API and Integration Tests`).
 
-Create CV/JD requests save returned IDs into collection variables. The analysis
-request uses those IDs and saves its own ID for the result, skill-gap, and
-recommendation requests. Select a local file in the `file` field when running
-the CV PDF/DOCX or JD TXT/PDF/DOCX upload requests.
+All calls go through the API Gateway (`{{baseUrl}}`, default `http://localhost:8080`);
+the services are not published on the host.
 
-The collection has sample files in `fixtures/`. In Postman Desktop, set the
-Postman working directory to this `postman` folder or reselect
-`fixtures/sample-cv.docx` and `fixtures/sample-jd.txt` in the upload requests.
-The collection creates and deletes its CV/JD test records; completed analysis
-records are retained.
+JWT: run **Login (JWT)** first. It stores the access token in the collection variable
+`{{token}}`, and every `/api/*` request sends `Authorization: Bearer {{token}}`.
+Credentials are the collection variables `username` / `password` (default `admin` / `admin123`).
+**API without token (401)** and **Login - wrong password (401)** show the gateway rejecting requests.
 
-To run the same collection from PowerShell with Newman:
+Create CV/JD requests save returned IDs into collection variables. The analysis request saves
+its ID for the result, skill-gap, recommendation and **Insights** requests (the Insights requests
+check that the `analysis.completed` event went through RabbitMQ to insight-worker).
+Sample files are in `fixtures/`; in Postman Desktop set the working directory to this folder.
 
-```powershell
-npx --yes newman run postman\AI-CV-Analyzer.postman_collection.json `
-  --working-dir postman --reporters cli `
-  --timeout-request 200000 --timeout 400000
+Run from the terminal with Newman:
+
+```bash
+npx --yes newman run postman/AI-CV-Analyzer.postman_collection.json --working-dir postman --reporters cli
 ```

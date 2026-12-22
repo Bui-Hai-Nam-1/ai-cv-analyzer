@@ -7,6 +7,8 @@ const {
   learningResources,
   normalizeText
 } = require('./matching');
+const { createHttpClient } = require('./http-client');
+const events = require('./events');
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -16,6 +18,27 @@ const timeoutMs = Number(process.env.HTTP_TIMEOUT_MS || 2500);
 const retries = Number(process.env.HTTP_RETRIES || 1);
 const cvBase = process.env.CV_SERVICE_URL || 'http://localhost:3001';
 const jdBase = process.env.JD_SERVICE_URL || 'http://localhost:3002';
+// Timeout + retry + circuit breaker (one breaker per dependency: cv-service, jd-service).
+const httpClient = createHttpClient({
+  timeoutMs,
+  retries,
+  breakerOptions: {
+    failureThreshold: Number(process.env.CB_FAILURE_THRESHOLD || 3),
+    resetTimeoutMs: Number(process.env.CB_RESET_TIMEOUT_MS || 10000)
+  },
+  breakerNames: ['cv-service', 'jd-service']
+});
+const getCv = id => httpClient.getJson(`${cvBase}/cvs/${id}`, { breaker: 'cv-service' });
+const getJd = id => httpClient.getJson(`${jdBase}/jds/${id}`, { breaker: 'jd-service' });
+
+function upstreamErrorCode(error, status) {
+  if (error.code === 'AI_RECOMMENDATION_FAILED') return 'AI_RECOMMENDATION_FAILED';
+  if (error.code === 'CIRCUIT_OPEN') return 'UPSTREAM_CIRCUIT_OPEN';
+  if (status === 504) return 'UPSTREAM_TIMEOUT';
+  if (status === 404) return 'RELATED_RESOURCE_NOT_FOUND';
+  if (status >= 400 && status < 500) return 'UPSTREAM_REJECTED';
+  return 'UPSTREAM_UNAVAILABLE';
+}
 
 function containsVietnamese(value) {
   return /[\u00c0-\u024f\u1e00-\u1eff]/i.test(String(value || ''));
@@ -34,33 +57,6 @@ async function init() {
     status TEXT NOT NULL, result JSONB, error TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW()
   )`);
-}
-
-async function getWithRetry(url) {
-  let lastError;
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const response = await fetch(url, { signal: controller.signal });
-      if (response.status >= 400 && response.status < 500) {
-        const error = new Error(`UPSTREAM_BUSINESS_${response.status}`);
-        error.status = response.status;
-        throw error;
-      }
-      if (!response.ok) throw new Error(`UPSTREAM_HTTP_${response.status}`);
-      return await response.json();
-    } catch (error) {
-      if (error.status && error.status < 500) throw error;
-      lastError = error;
-      if (attempt < retries) await new Promise(resolve => setTimeout(resolve, 150 * (attempt + 1)));
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  const error = new Error(lastError?.name === 'AbortError' ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_UNAVAILABLE');
-  error.status = lastError?.name === 'AbortError' ? 504 : 503;
-  throw error;
 }
 
 async function createAiRecommendations(result, jd, existingRecommendations = [], additional = false) {
@@ -162,7 +158,7 @@ function validId(id) {
 app.get('/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ service: 'analysis-service', status: 'ok', database: 'ok' });
+    res.json({ service: 'analysis-service', status: 'ok', database: 'ok', circuitBreakers: httpClient.breakers(), messaging: events.status() });
   } catch (error) {
     console.error('Analysis health check failed:', error.message);
     res.status(503).json({ service: 'analysis-service', status: 'degraded', database: 'unavailable' });
@@ -184,19 +180,34 @@ app.post('/analyses', async (req, res) => {
     );
     analysisId = created.rows[0].id;
     const [cv, jd] = await Promise.all([
-      getWithRetry(`${cvBase}/cvs/${cvId}`),
-      getWithRetry(`${jdBase}/jds/${jdId}`)
+      getCv(cvId),
+      getJd(jdId)
     ]);
     const result = buildAnalysis(cv, jd);
     if (process.env.OPENAI_API_KEY && (result.improvementRequirements || result.missingRequirements).length) {
       result.recommendations = await createAiRecommendations(result, jd);
       result.recommendationProvider = process.env.OPENAI_MODEL || 'gpt-4o-mini';
     }
-    const saved = await pool.query(
-      `UPDATE analyses SET status='COMPLETED', result=$1, updated_at=NOW()
-       WHERE id=$2 RETURNING *`,
-      [JSON.stringify(result), analysisId]
-    );
+    // The status change and the "analysis.completed" event are written in one transaction
+    // (transactional outbox); events.js publishes the outbox to RabbitMQ in the background.
+    const client = await pool.connect();
+    let saved;
+    try {
+      await client.query('BEGIN');
+      saved = await client.query(
+        `UPDATE analyses SET status='COMPLETED', result=$1, updated_at=NOW()
+         WHERE id=$2 RETURNING *`,
+        [JSON.stringify(result), analysisId]
+      );
+      await events.enqueueAnalysisCompleted(client, saved.rows[0]);
+      await client.query('COMMIT');
+    } catch (transactionError) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw transactionError;
+    } finally {
+      client.release();
+    }
+    events.flushSoon();
     return res.status(201).json(saved.rows[0]);
   } catch (error) {
     // BUG-006: every failure after the record is created must close it out;
@@ -215,13 +226,7 @@ app.post('/analyses', async (req, res) => {
     console.error('Analysis creation failed:', error.message);
     const status = error.status || 503;
     return res.status(status).json({
-      error: error.code === 'AI_RECOMMENDATION_FAILED'
-        ? 'AI_RECOMMENDATION_FAILED'
-        : status === 504
-          ? 'UPSTREAM_TIMEOUT'
-          : status === 404
-            ? 'RELATED_RESOURCE_NOT_FOUND'
-            : 'UPSTREAM_UNAVAILABLE',
+      error: upstreamErrorCode(error, status),
       analysisId: analysisId || null,
       status: analysisId ? (failed ? 'FAILED' : 'PENDING') : undefined,
       message: error.code === 'AI_RECOMMENDATION_FAILED'
@@ -307,7 +312,7 @@ app.post('/analyses/:id/recommendations/more', async (req, res) => {
     }
     let additions;
     if (process.env.OPENAI_API_KEY) {
-      const jd = await getWithRetry(`${jdBase}/jds/${existing.rows[0].jd_id}`);
+      const jd = await getJd(existing.rows[0].jd_id);
       additions = await createAiRecommendations(result, jd, result.recommendations || [], true);
     } else {
       additions = buildMoreRecommendations(improvementRequirements, result.recommendations || []);
@@ -334,11 +339,7 @@ app.post('/analyses/:id/recommendations/more', async (req, res) => {
     console.error('Additional recommendation generation failed:', error);
     const status = error.status || (error.code === 'AI_RECOMMENDATION_FAILED' ? 502 : 503);
     return res.status(status).json({
-      error: error.code === 'AI_RECOMMENDATION_FAILED'
-        ? 'AI_RECOMMENDATION_FAILED'
-        : status === 504
-          ? 'UPSTREAM_TIMEOUT'
-          : 'UPSTREAM_UNAVAILABLE',
+      error: upstreamErrorCode(error, status),
       message: error.code === 'AI_RECOMMENDATION_FAILED'
         ? 'Không thể tạo thêm đề xuất bằng AI. Vui lòng thử lại sau.'
         : 'Không thể tải dữ liệu JD hoặc service phụ thuộc đang không khả dụng.'
@@ -346,7 +347,7 @@ app.post('/analyses/:id/recommendations/more', async (req, res) => {
   }
 });
 
-init().then(() => app.listen(port, () => console.log(`Analysis Service listening on ${port}`)))
+init().then(() => events.start(pool)).then(() => app.listen(port, () => console.log(`Analysis Service listening on ${port}`)))
   .catch(error => {
     console.error('Analysis DB init failed', error);
     process.exit(1);

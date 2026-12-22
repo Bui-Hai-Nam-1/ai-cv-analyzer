@@ -314,3 +314,13 @@ h2 { margin-bottom: 0; font-size: 17px; font-weight: 700; }
   .analysis-result { grid-template-columns: 1fr; }.score-panel { min-height: 135px; gap: 14px; padding: 14px; }.score-ring { width: 104px; height: 104px; flex-basis: 104px; }.score-inner { width: 84px; height: 84px; }.score-number { font-size: 29px; }.recommendation-panel { grid-column: auto; }.recommendation-list { grid-template-columns: 1fr; }.analysis-form { grid-template-columns: 1fr 25px 1fr; gap: 7px; }.analysis-form .analyze-button { grid-column: 1 / -1; }.select-field select { font-size: 9px; padding-left: 8px; }
   .requirements-grid { grid-template-columns: 1fr; }.footer { padding: 14px 15px; font-size: 8px; }
 }
+
+.login-overlay { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 20px; background: rgba(31, 32, 54, .55); backdrop-filter: blur(4px); }
+.login-overlay[hidden] { display: none; }
+.login-card { width: min(380px, 100%); padding: 28px 26px; border-radius: 16px; background: #fff; box-shadow: 0 20px 70px rgba(24, 23, 54, .2); }
+.login-card h2 { margin: 14px 0 6px; }
+.login-card > p { margin: 0 0 8px; color: var(--muted); font-size: 11px; }
+.login-card .button { margin-top: 16px; }
+.login-card small { display: block; margin-top: 12px; color: #a1a4b5; font-size: 10px; text-align: center; }
+.login-error { margin: 10px 0 0; color: var(--red); font-size: 11px; }
+.logout-button { margin-left: auto; font-size: 9px; }

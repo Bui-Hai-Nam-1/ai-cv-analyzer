@@ -1,8 +1,10 @@
 $kind: http-request
 url: "{{baseUrl}}/api/analyses/{{analysisId}}/recommendations"
 method: GET
+headers:
+  Authorization: Bearer {{token}}
 scripts:
   - type: afterResponse
     code: pm.test('Recommendations endpoint returns a list', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().recommendations).to.be.an('array'); });
     language: text/javascript
-order: 19000
+order: 20000

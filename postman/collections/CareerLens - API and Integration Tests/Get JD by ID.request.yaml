@@ -1,8 +1,10 @@
 $kind: http-request
 url: "{{baseUrl}}/api/jds/{{jdId}}"
 method: GET
+headers:
+  Authorization: Bearer {{token}}
 scripts:
   - type: afterResponse
     code: pm.test('Get JD returns extracted requirements', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().extracted_requirements).to.be.an('array').that.is.not.empty; });
     language: text/javascript
-order: 14000
+order: 15000

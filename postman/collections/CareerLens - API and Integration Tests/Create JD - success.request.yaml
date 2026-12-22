@@ -3,6 +3,7 @@ url: "{{baseUrl}}/api/jds"
 method: POST
 headers:
   Content-Type: application/json
+  Authorization: Bearer {{token}}
 body:
   type: text
   content: '{"title": "Backend Intern", "company": "Example Co", "content": "Requirements: Node.js PostgreSQL Docker REST API Git communication"}'
@@ -16,4 +17,4 @@ scripts:
         pm.test('JD includes categorized requirements', function () { pm.expect(jd.extracted_requirements).to.be.an('array').that.is.not.empty; pm.expect(jd.extracted_requirements[0]).to.have.property('priority'); });
       }
     language: text/javascript
-order: 11000
+order: 12000

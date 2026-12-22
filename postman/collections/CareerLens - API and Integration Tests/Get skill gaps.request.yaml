@@ -1,8 +1,10 @@
 $kind: http-request
 url: "{{baseUrl}}/api/analyses/{{analysisId}}/skill-gaps"
 method: GET
+headers:
+  Authorization: Bearer {{token}}
 scripts:
   - type: afterResponse
     code: pm.test('Skill gaps endpoint returns a list', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().missingSkills).to.be.an('array'); });
     language: text/javascript
-order: 18000
+order: 19000

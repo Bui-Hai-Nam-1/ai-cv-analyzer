@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/insights/skill-demand"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: afterResponse
+    code: pm.test('Skill demand is a list', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().skills).to.be.an('array').that.is.not.empty; });
+    language: text/javascript
+order: 23000

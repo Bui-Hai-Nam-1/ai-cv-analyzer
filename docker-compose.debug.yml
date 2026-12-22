@@ -10,3 +10,6 @@ services:
   analysis-service:
     ports:
       - "${ANALYSIS_SERVICE_PORT:-3003}:3003"
+  insight-worker:
+    ports:
+      - "${INSIGHT_SERVICE_PORT:-3004}:3004"

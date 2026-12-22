@@ -1,8 +1,0 @@
-$kind: http-request
-url: "{{cvServiceUrl}}/health"
-method: GET
-scripts:
-  - type: afterResponse
-    code: pm.test('CV Service and database are healthy', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().database).to.eql('ok'); });
-    language: text/javascript
-order: 2000

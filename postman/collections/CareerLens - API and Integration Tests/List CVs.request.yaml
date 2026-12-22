@@ -1,8 +1,10 @@
 $kind: http-request
 url: "{{baseUrl}}/api/cvs"
 method: GET
+headers:
+  Authorization: Bearer {{token}}
 scripts:
   - type: afterResponse
     code: pm.test('CV list contains uploaded CV', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().some(function (cv) { return Number(cv.id) === Number(pm.collectionVariables.get('cvId')); })).to.eql(true); });
     language: text/javascript
-order: 7000
+order: 8000

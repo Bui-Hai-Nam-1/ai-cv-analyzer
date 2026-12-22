@@ -1,0 +1,27 @@
+✔ a valid event is processed and acknowledged (1.412997ms)
+✔ idempotent: the same messageId delivered twice is counted once (0.719055ms)
+✔ a failing message is sent to the retry queue with x-retry-count + 1 (3.642408ms)
+✔ after maxRetries the message is rejected without requeue so it is dead-lettered to the DLQ (1.149433ms)
+✔ a database error is retried, not lost (0.405104ms)
+✔ parseEvent validates the contract (0.656629ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 104.557668
+ℹ start of coverage report
+ℹ ------------------------------------------------------------------
+ℹ file              | line % | branch % | funcs % | uncovered lines
+ℹ ------------------------------------------------------------------
+ℹ src               |        |          |         | 
+ℹ  consumer.js      |  97.14 |    88.24 |   80.00 | 26-27
+ℹ  topology.js      |  46.88 |   100.00 |    0.00 | 14-30
+ℹ test              |        |          |         | 
+ℹ  consumer.test.js | 100.00 |   100.00 |  100.00 | 
+ℹ ------------------------------------------------------------------
+ℹ all files         |  90.05 |    93.65 |   93.10 | 
+ℹ ------------------------------------------------------------------
+ℹ end of coverage report

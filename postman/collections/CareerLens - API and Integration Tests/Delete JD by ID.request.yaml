@@ -1,4 +1,10 @@
 $kind: http-request
 url: "{{baseUrl}}/api/jds/{{jdId}}"
 method: DELETE
-order: 21000
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: afterResponse
+    code: pm.test('JD is deleted', function () { pm.response.to.have.status(204); });
+    language: text/javascript
+order: 25000

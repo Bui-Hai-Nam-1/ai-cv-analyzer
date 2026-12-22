@@ -26,7 +26,7 @@ line() { printf '%*s\n' 78 '' | tr ' ' '='; }
 } | tee "$REPORT"
 
 # ---------- 1. Unit test ----------
-for svc in cv-service jd-service analysis-service; do
+for svc in api-gateway cv-service jd-service analysis-service insight-worker; do
   echo -e "\n>>> [UNIT] $svc : node --test --experimental-test-coverage" | tee -a "$REPORT"
   (cd "apps/$svc" && node --test --test-reporter=spec --experimental-test-coverage 2>&1) \
     | sed -E 's/\x1b\[[0-9;]*m//g' | tee "$OUT/unit-$svc.txt" | tee -a "$REPORT" >/dev/null
@@ -78,19 +78,32 @@ else
 fi
 echo "    → UI: ${RESULT[ui]}"
 
+# ---------- 5. RabbitMQ: consumer idempotent + DLQ ----------
+echo -e "\n>>> [RABBITMQ] docker compose exec -T insight-worker node src/demo.js" | tee -a "$REPORT"
+if docker compose ps --status running -q insight-worker 2>/dev/null | grep -q .; then
+  if docker compose exec -T insight-worker node src/demo.js 2>&1 | tee "$OUT/rabbitmq-demo.txt" | tee -a "$REPORT"; then RESULT[mq]="PASSED (idempotent + retry + DLQ)"; else RESULT[mq]="FAILED"; fi
+else
+  RESULT[mq]="SKIPPED (insight-worker không chạy)"
+fi
+echo "    → RabbitMQ: ${RESULT[mq]}"
+
 # ---------- Tổng hợp ----------
 {
   echo; line; echo " TỔNG HỢP"; line
+  printf ' %-28s %s\n' "Unit - api-gateway"      "${RESULT[unit-api-gateway]}"
   printf ' %-28s %s\n' "Unit - cv-service"       "${RESULT[unit-cv-service]}"
   printf ' %-28s %s\n' "Unit - jd-service"       "${RESULT[unit-jd-service]}"
   printf ' %-28s %s\n' "Unit - analysis-service" "${RESULT[unit-analysis-service]}"
+  printf ' %-28s %s\n' "Unit - insight-worker"   "${RESULT[unit-insight-worker]}"
   printf ' %-28s %s\n' "E2E API (Gateway)"       "${RESULT[e2e]}"
   printf ' %-28s %s\n' "Postman / Newman"        "${RESULT[postman]}"
   printf ' %-28s %s\n' "UI (Playwright)"         "${RESULT[ui]}"
+  printf ' %-28s %s\n' "RabbitMQ (idempotent/DLQ)" "${RESULT[mq]}"
   line
 } | tee -a "$REPORT"
 
 if grep -qE '^✖|^not ok' "$OUT"/unit-*.txt "$OUT/e2e-api.txt" "$OUT/e2e-ui.txt" 2>/dev/null \
+  || [[ "${RESULT[mq]}" == FAILED ]] \
   || [[ "${RESULT[postman]}" != SKIPPED* && "${RESULT[postman]}" != *"/ 0 fail"* ]]; then
   echo " KẾT LUẬN: CÓ TEST THẤT BẠI" | tee -a "$REPORT"; exit 1
 fi

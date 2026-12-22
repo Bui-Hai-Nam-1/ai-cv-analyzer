@@ -1,4 +1,4 @@
-✔ TC-UI-01 dashboard loads, API status shows online
+✔ TC-UI-01 login with JWT, dashboard loads, API status shows online
 ✔ TC-UI-02 sidebar navigation switches views
 ✔ TC-UI-03 client rejects unsupported CV extension (.txt)
 ✔ TC-UI-04 upload DOCX CV with an XSS name; name is shown escaped

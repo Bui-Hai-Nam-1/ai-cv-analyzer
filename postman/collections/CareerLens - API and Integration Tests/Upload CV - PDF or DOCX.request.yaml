@@ -1,6 +1,8 @@
 $kind: http-request
 url: "{{baseUrl}}/api/cvs"
 method: POST
+headers:
+  Authorization: Bearer {{token}}
 body:
   type: formdata
   content:
@@ -24,4 +26,4 @@ scripts:
         pm.test('DOCX CV has extracted text and structured data', function () { pm.expect(cv.file_name).to.eql('sample-cv.docx'); pm.expect(cv.content.length).to.be.above(20); pm.expect(cv.parsed_data).to.have.property('experience'); });
       }
     language: text/javascript
-order: 6000
+order: 7000

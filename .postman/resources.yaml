@@ -9,6 +9,8 @@ localResources:
     - ../apps/cv-service/openapi.yaml
     - ../apps/jd-service/openapi.yaml
 
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
 cloudResources:
   collections:
-    ../postman/collections/CareerLens - API and Integration Tests: 2f719ca8-eac1-44c3-850f-9106dac1f6a3
+    ../postman/collections/CareerLens - API and Integration Tests: c98c14db-4c88-4e30-8a61-e0d8144e8c9e

@@ -26,7 +26,7 @@ Muốn gọi trực tiếp từng service khi debug thì dùng: `docker compose 
 | 6 | Bản ghi PENDING không bao giờ được xử lý lại | Job đối soát chạy mỗi 30 s, thử lại PENDING tối đa 5 lần rồi chuyển FAILED. Thêm `POST /analyses/{id}/retry` (409 nếu đã COMPLETED). Có cột `attempts` | `apps/analysis-service/src/server.js` |
 | 7 | `cv-service` dùng `npm ci` mà không có `package-lock.json` nên có thể build hỏng | Đổi sang `npm install`. Thêm healthcheck cho 3 service; gateway chỉ khởi động khi các service đã healthy | `apps/cv-service/Dockerfile`, `docker-compose.yml` |
 | 8 | Chỉ có 2 ca lỗi (đều là 400 do dữ liệu đầu vào); chưa có số liệu thử lỗi | Postman tăng lên 26 request: thêm 404, 409, ca lỗi nghiệp vụ đi qua nhiều service. Script thử lỗi tự sinh bảng số liệu trước/sau | `postman/…collection.json`, `scripts/fault-test.js`, `docs/fault-results-*.md` |
-| Điểm cộng | Chưa có | Circuit Breaker (+0,25); CI GitHub Actions chạy unit test, Newman và thử lỗi (+0,25) | `http-client.js`, `.github/workflows/ci.yml` |
+| Điểm cộng | Chưa có | RabbitMQ cho luồng phụ `analysis.completed` với consumer idempotent + retry + DLQ (+0,5); JWT tại API Gateway (+0,25); Circuit Breaker (+0,25); CI GitHub Actions chạy unit test, E2E, Newman, kiểm tra RabbitMQ và thử lỗi (+0,25). Cách demo: `docs/HUONG-DAN-DIEM-CONG.md` | `apps/insight-worker/`, `apps/analysis-service/src/events.js`, `apps/api-gateway/src/auth.js`, `http-client.js`, `.github/workflows/ci.yml` |
 
 ## Quy tắc nghiệp vụ (đưa vào báo cáo, mục Nghiệp vụ)
 
@@ -61,4 +61,4 @@ Chi tiết từng lần gọi: `docs/fault-results-before.md`, `docs/fault-resul
 - Báo cáo PDF ≥ 30 trang (sơ đồ kiến trúc 1 trang; bảng service – dữ liệu – trách nhiệm; lý do chia service; khai báo đã dùng công cụ AI).
 - Slide ≤ 10 trang.
 - Nếu nhóm có **5 người**: cần thêm service nghiệp vụ thứ 4 (ví dụ Notification hoặc User/Auth service).
-- Điểm cộng còn lại (không bắt buộc): JWT tại gateway (+0,25); RabbitMQ cho một luồng phụ có consumer idempotent và DLQ (+0,5).
+- Điểm cộng: đã làm đủ 4 mục (+1,25). Lệnh demo và file cần chỉ cho giảng viên: `docs/HUONG-DAN-DIEM-CONG.md`.

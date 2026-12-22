@@ -1,16 +1,16 @@
-✔ heuristic extraction fills contact details and categorized sections (4.151863ms)
-✔ normalization returns all public sections and discards malformed values (0.71439ms)
-✔ normalization separates soft skills and finds technical skills across CV evidence (0.571776ms)
-✔ heuristic extraction recognizes Vietnamese CV section headings (0.519852ms)
-✔ normalization removes unsupported date precision and recovers certificate years (0.254136ms)
-✔ normalization captures award evidence found inside education details (0.710415ms)
-✔ DOCX text extraction returns the CV text (173.537975ms)
+✔ heuristic extraction fills contact details and categorized sections (6.510086ms)
+✔ normalization returns all public sections and discards malformed values (0.669489ms)
+✔ normalization separates soft skills and finds technical skills across CV evidence (0.546269ms)
+✔ heuristic extraction recognizes Vietnamese CV section headings (0.737333ms)
+✔ normalization removes unsupported date precision and recovers certificate years (0.404982ms)
+✔ normalization captures award evidence found inside education details (1.224436ms)
+✔ DOCX text extraction returns the CV text (201.775402ms)
 Warning: Indexing all PDF objects
-✔ corrupted or unsupported files raise CV_PARSE_FAILED (59.354679ms)
-✔ without OPENAI_API_KEY the CV is analyzed heuristically (2.540856ms)
-✔ placeholder values such as N/A and Unknown are stored as null (0.339203ms)
-✔ duplicate technical skills across sections are listed once (0.382151ms)
-✔ a CV with no recognizable sections still returns every public section (2.044325ms)
+✔ corrupted or unsupported files raise CV_PARSE_FAILED (84.206133ms)
+✔ without OPENAI_API_KEY the CV is analyzed heuristically (4.049495ms)
+✔ placeholder values such as N/A and Unknown are stored as null (0.279582ms)
+✔ duplicate technical skills across sections are listed once (2.782727ms)
+✔ a CV with no recognizable sections still returns every public section (0.39013ms)
 ℹ tests 12
 ℹ suites 0
 ℹ pass 12
@@ -18,7 +18,7 @@ Warning: Indexing all PDF objects
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 501.68786
+ℹ duration_ms 659.998713
 ℹ start of coverage report
 ℹ ---------------------------------------------------------------------------
 ℹ file                   | line % | branch % | funcs % | uncovered lines

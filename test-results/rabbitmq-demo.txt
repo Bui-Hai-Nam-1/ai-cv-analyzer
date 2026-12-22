@@ -1,0 +1,13 @@
+
+[1] Consumer idempotent: gửi CÙNG một sự kiện 2 lần (cùng messageId)
+  → publish lần 1: messageId=analysis.completed:demo-1797913469804
+  → publish lần 2: messageId=analysis.completed:demo-1797913469804
+  ✔ processed_messages có đúng 1 dòng cho messageId này (thực tế: 1)
+  ✔ bản sao thứ 2 bị bỏ qua: duplicates_skipped tăng 1
+
+[2] DLQ: gửi message lỗi (analysisId không hợp lệ) — thử lại 3 lần rồi vào insight.analysis-completed.dlq
+  → publish messageId=poison-1797913469804; chờ 3 lần retry (mỗi lần ~1000 ms)...
+  ✔ insight.analysis-completed.dlq: 2 → 3 message
+  ✔ message trong DLQ đã được thử lại 3 lần; lỗi cuối: "analysisId must be a positive integer"
+
+KẾT QUẢ: idempotent + retry + DLQ hoạt động đúng ✔

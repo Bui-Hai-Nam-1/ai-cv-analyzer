@@ -15,6 +15,7 @@ const base = process.env.GATEWAY_URL || 'http://localhost:8080';
 const root = path.resolve(__dirname, '..');
 const CLIENT_CAP_MS = Number(process.env.CLIENT_CAP_MS || 60000);
 const rows = [];
+let token = null; // JWT from POST /auth/login; every /api/* call needs it
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const compose = (args, env = {}) => execSync(`docker compose ${args}`, {
@@ -28,7 +29,7 @@ async function call(method, url, body) {
   try {
     const response = await fetch(`${base}${url}`, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : {},
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token && url.startsWith('/api/') ? { Authorization: `Bearer ${token}` } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal
     });
@@ -64,6 +65,9 @@ async function main() {
   console.log(`Mode: ${mode}. Recreating analysis-service with ${JSON.stringify(env)}`);
   compose('up -d --force-recreate analysis-service', env);
   await waitHealthy();
+  const login = await call('POST', '/auth/login', { username: process.env.AUTH_USER || 'admin', password: process.env.AUTH_PASSWORD || 'admin123' });
+  if (login.status !== 200) throw new Error(`Login failed: HTTP ${login.status}`);
+  token = login.data.accessToken;
 
   const cv = await call('POST', '/api/cvs', { name: 'Fault test CV', content: 'Back End Developer. Node.js, PostgreSQL, Docker, REST API, Git. 2 years experience.' });
   const jd = await call('POST', '/api/jds', { title: 'Backend Developer', content: 'Requirements: Node.js, PostgreSQL, Docker\nNice to have: Kubernetes' });

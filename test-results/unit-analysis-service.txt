@@ -1,44 +1,52 @@
-✔ match score weights required skills and uses structured CV data (7.355962ms)
-✔ matching does not count a skill that appears only as part of another word (0.549493ms)
-✔ matching recognizes a canonical skill inside an AI-expanded skill name (0.249746ms)
-✔ multi-skill requirements need evidence for every meaningful skill token (0.12949ms)
-✔ matching recognizes common plural forms without matching partial technology names (0.086138ms)
-✔ matching tolerates generic skill wording around a specific required technology (0.079066ms)
-✔ backend CV evidence earns partial credit for multi-skill JD requirements (7.622057ms)
-✔ a requirement at the 50 percent threshold is fulfilled but remains recommended for improvement (0.238241ms)
-✔ frontend role alignment contributes to the score for an FE CV and FE job (0.22081ms)
-✔ matching canonicalizes REST, MySQL, and backend spelling variants (0.186779ms)
-✔ alternative technologies use OR semantics without masking other requirements (0.165917ms)
-✔ preferred skills are split from required skills and still receive improvement suggestions (0.215653ms)
-✔ recommendation links prioritize local searches before international courses (0.410451ms)
-✔ more recommendations avoid topics already suggested (0.338276ms)
-✔ [BUG-005] spelled-out years are compared with date ranges in the CV text (4.380821ms)
-✔ [BUG-005] number words are not reported as missing skill terms (1.231652ms)
-✔ [BUG-007] normalizeText removes Vietnamese diacritics and canonicalizes aliases (0.162657ms)
-✔ C++ and C# tokens are kept intact during normalization (0.07407ms)
-✔ a JD without structured requirements falls back to line extraction (1.74119ms)
-✔ role mismatch (FE CV vs BE job) lowers the score through the 20 percent role weight (0.57002ms)
-✔ an empty JD yields a zero score without throwing (0.171875ms)
-✔ learning resource links are https and URL-encoded (1.14799ms)
-✔ [BUG-008] "more recommendations" stops after every variant has been used (0.878561ms)
-ℹ tests 23
+✔ a 4xx business error is passed through and not retried (2.757502ms)
+✔ a refused connection is retried and then reported as 503 (5.085209ms)
+✔ a slow dependency is aborted and reported as 504 (42.534698ms)
+✔ a transient failure succeeds on retry (3.231463ms)
+✔ the circuit opens after repeated failures and fails fast (0.609567ms)
+✔ a half-open circuit closes after one successful trial call (0.137087ms)
+✔ match score weights required skills and uses structured CV data (5.084104ms)
+✔ matching does not count a skill that appears only as part of another word (0.447926ms)
+✔ matching recognizes a canonical skill inside an AI-expanded skill name (0.279816ms)
+✔ multi-skill requirements need evidence for every meaningful skill token (0.244817ms)
+✔ matching recognizes common plural forms without matching partial technology names (0.128041ms)
+✔ matching tolerates generic skill wording around a specific required technology (0.109015ms)
+✔ backend CV evidence earns partial credit for multi-skill JD requirements (3.86397ms)
+✔ a requirement at the 50 percent threshold is fulfilled but remains recommended for improvement (0.298104ms)
+✔ frontend role alignment contributes to the score for an FE CV and FE job (0.185935ms)
+✔ matching canonicalizes REST, MySQL, and backend spelling variants (0.217753ms)
+✔ alternative technologies use OR semantics without masking other requirements (0.22155ms)
+✔ preferred skills are split from required skills and still receive improvement suggestions (0.323395ms)
+✔ recommendation links prioritize local searches before international courses (0.391442ms)
+✔ more recommendations avoid topics already suggested (0.496604ms)
+✔ [BUG-005] spelled-out years are compared with date ranges in the CV text (5.548213ms)
+✔ [BUG-005] number words are not reported as missing skill terms (1.288474ms)
+✔ [BUG-007] normalizeText removes Vietnamese diacritics and canonicalizes aliases (0.193498ms)
+✔ C++ and C# tokens are kept intact during normalization (0.099209ms)
+✔ a JD without structured requirements falls back to line extraction (2.498113ms)
+✔ role mismatch (FE CV vs BE job) lowers the score through the 20 percent role weight (0.329383ms)
+✔ an empty JD yields a zero score without throwing (0.159246ms)
+✔ learning resource links are https and URL-encoded (0.647284ms)
+✔ [BUG-008] "more recommendations" stops after every variant has been used (2.788863ms)
+ℹ tests 29
 ℹ suites 0
-ℹ pass 23
+ℹ pass 29
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 160.969391
+ℹ duration_ms 327.332852
 ℹ start of coverage report
-ℹ --------------------------------------------------------------------
-ℹ file                | line % | branch % | funcs % | uncovered lines
-ℹ --------------------------------------------------------------------
-ℹ src                 |        |          |         | 
-ℹ  matching.js        |  99.33 |    86.06 |   96.88 | 161-163
-ℹ test                |        |          |         | 
-ℹ  matching.test.js   | 100.00 |   100.00 |  100.00 | 
-ℹ  regression.test.js | 100.00 |   100.00 |  100.00 | 
-ℹ --------------------------------------------------------------------
-ℹ all files           |  99.61 |    87.87 |   97.80 | 
-ℹ --------------------------------------------------------------------
+ℹ ---------------------------------------------------------------------
+ℹ file                 | line % | branch % | funcs % | uncovered lines
+ℹ ---------------------------------------------------------------------
+ℹ src                  |        |          |         | 
+ℹ  http-client.js      | 100.00 |    95.56 |   87.50 | 
+ℹ  matching.js         |  99.33 |    86.06 |   96.88 | 161-163
+ℹ test                 |        |          |         | 
+ℹ  http-client.test.js | 100.00 |   100.00 |  100.00 | 
+ℹ  matching.test.js    | 100.00 |   100.00 |  100.00 | 
+ℹ  regression.test.js  | 100.00 |   100.00 |  100.00 | 
+ℹ ---------------------------------------------------------------------
+ℹ all files            |  99.68 |    89.90 |   96.85 | 
+ℹ ---------------------------------------------------------------------
 ℹ end of coverage report

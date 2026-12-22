@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/api/insights/messages/analysis.completed:{{analysisId}}"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: beforeRequest
+    code: setTimeout(function () {}, 1500); // give insight-worker time to consume the event
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test('analysis.completed was consumed by insight-worker', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().analysisId).to.eql(Number(pm.collectionVariables.get('analysisId'))); });
+    language: text/javascript
+order: 21000

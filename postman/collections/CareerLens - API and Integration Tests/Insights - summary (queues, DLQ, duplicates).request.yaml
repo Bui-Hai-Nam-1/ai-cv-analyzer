@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/insights/summary"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: afterResponse
+    code: pm.test('Insight summary lists the queues', function () { pm.response.to.have.status(200); const q = pm.response.json().queues; pm.expect(q).to.have.property('insight.analysis-completed'); pm.expect(q).to.have.property('insight.analysis-completed.dlq'); });
+    language: text/javascript
+order: 22000

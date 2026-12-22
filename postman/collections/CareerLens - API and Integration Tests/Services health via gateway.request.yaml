@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/health/services"
+method: GET
+scripts:
+  - type: afterResponse
+    code: pm.test('Every service behind the gateway is up', function () { pm.response.to.have.status(200); const s = pm.response.json().services; Object.keys(s).forEach(function (k) { pm.expect(s[k].status, k).to.eql('up'); }); });
+    language: text/javascript
+order: 2000

@@ -1,12 +1,12 @@
 $kind: collection
-description: ""
+description: 'Gateway is the only entry point. Run "Login (JWT)" first; every /api/* request sends Authorization: Bearer {{token}}.'
 variables:
   baseUrl: http://localhost:8080
-  cvServiceUrl: http://localhost:3001
+  username: admin
+  password: admin123
+  token: ""
   cvId: ""
   jsonCvId: ""
-  jdServiceUrl: http://localhost:3002
-  analysisServiceUrl: http://localhost:3003
   jdId: ""
   jsonJdId: ""
   analysisId: ""

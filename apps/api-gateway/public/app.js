@@ -24,6 +24,7 @@ async function request(url, options = {}) {
   const response = await fetch(url, options);
   const type = response.headers.get('content-type') || '';
   const data = type.includes('application/json') ? await response.json() : null;
+  if (response.status === 401 && url.startsWith('/api/')) showLogin(data?.message);
   if (!response.ok) {
     const error = new Error(data?.message || data?.error || `Yêu cầu thất bại (${response.status})`);
     error.status = response.status;
@@ -645,4 +646,55 @@ $('#analysis-form').addEventListener('submit', async event => {
   }
 });
 
-refreshData();
+// ---------- JWT login (token is kept in an HttpOnly cookie set by the gateway) ----------
+function setUser(user) {
+  $('#user-name').textContent = user ? user.username : 'Career workspace';
+  $('#user-role').textContent = user ? `Vai trò: ${user.role}` : 'Chưa đăng nhập';
+  $('#user-avatar').textContent = user ? user.username.slice(0, 2).toUpperCase() : 'CL';
+  $('#logout-button').hidden = !user;
+}
+
+function showLogin(message) {
+  setUser(null);
+  $('#login-error').hidden = !message;
+  $('#login-error').textContent = message || '';
+  $('#login-overlay').hidden = false;
+  $('#login-password').focus();
+}
+
+$('#login-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  setBusy(button, true, 'Đang đăng nhập…');
+  try {
+    const session = await request('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: $('#login-username').value.trim(), password: $('#login-password').value, setCookie: true })
+    });
+    setUser(session.user);
+    $('#login-password').value = '';
+    $('#login-overlay').hidden = true;
+    await refreshData();
+  } catch (error) {
+    $('#login-error').textContent = error.message;
+    $('#login-error').hidden = false;
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+$('#logout-button').addEventListener('click', async () => {
+  await fetch('/auth/logout', { method: 'POST' });
+  showLogin();
+});
+
+(async function start() {
+  try {
+    const session = await request('/auth/me');
+    setUser(session.user);
+    await refreshData();
+  } catch {
+    showLogin();
+  }
+})();

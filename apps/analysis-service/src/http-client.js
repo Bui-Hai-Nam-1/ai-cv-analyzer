@@ -60,13 +60,15 @@ function createHttpClient({
   retries = 1,
   backoffMs = 150,
   fetchImpl = (...args) => fetch(...args),
-  breakerOptions = {}
+  breakerOptions = {},
+  breakerNames = []
 } = {}) {
   const breakers = new Map();
   const breakerFor = name => {
     if (!breakers.has(name)) breakers.set(name, new CircuitBreaker({ name, ...breakerOptions }));
     return breakers.get(name);
   };
+  breakerNames.forEach(breakerFor); // known dependencies show as CLOSED from the start
 
   async function getJson(url, { breaker: breakerName = new URL(url).host } = {}) {
     const breaker = breakerFor(breakerName);

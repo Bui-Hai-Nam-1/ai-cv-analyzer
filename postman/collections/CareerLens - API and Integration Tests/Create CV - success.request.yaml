@@ -3,6 +3,7 @@ url: "{{baseUrl}}/api/cvs"
 method: POST
 headers:
   Content-Type: application/json
+  Authorization: Bearer {{token}}
 body:
   type: text
   content: '{"name": "Nguyen Van A", "email": "a@example.com", "content": "Backend developer with Node.js PostgreSQL REST API and Git project experience."}'
@@ -16,4 +17,4 @@ scripts:
         pm.test('JSON CV includes extracted profile data', function () { pm.expect(cv.parsed_data).to.have.property('technicalSkills'); pm.expect(cv.analysis_provider).to.be.a('string'); });
       }
     language: text/javascript
-order: 5000
+order: 6000

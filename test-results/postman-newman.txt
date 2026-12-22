@@ -3,115 +3,132 @@ newman
 CareerLens - API and Integration Tests
 
 → Gateway health
-  GET http://localhost:8080/health [200 OK, 274B, 15ms]
+  GET http://localhost:8080/health [200 OK, 339B, 28ms]
   ✓  Gateway health is ok
 
-→ CV Service health
-  GET http://localhost:3001/health [200 OK, 289B, 5ms]
-  ✓  CV Service and database are healthy
+→ Services health via gateway
+  GET http://localhost:8080/health/services [200 OK, 898B, 21ms]
+  ✓  Every service behind the gateway is up
 
-→ JD Service health
-  GET http://localhost:3002/health [200 OK, 289B, 3ms]
-  ✓  JD Service and database are healthy
+→ API without token (401)
+  GET http://localhost:8080/api/cvs [401 Unauthorized, 474B, 3ms]
+  ✓  Protected API rejects a request without a JWT
 
-→ Analysis Service health
-  GET http://localhost:3003/health [200 OK, 295B, 3ms]
-  ✓  Analysis Service and database are healthy
+→ Login - wrong password (401)
+  POST http://localhost:8080/auth/login [401 Unauthorized, 384B, 4ms]
+  ✓  Wrong password is rejected
+
+→ Login (JWT)
+  POST http://localhost:8080/auth/login [200 OK, 613B, 5ms]
+  ✓  Login returns a Bearer JWT
 
 → Create CV - success
-  POST http://localhost:8080/api/cvs [201 Created, 783B, 6ms]
+  POST http://localhost:8080/api/cvs [201 Created, 887B, 10ms]
   ✓  CV is created
   ✓  JSON CV includes extracted profile data
 
 → Upload CV - PDF or DOCX
-  POST http://localhost:8080/api/cvs (node:3434) [DEP0044] DeprecationWarning: The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.
+  POST http://localhost:8080/api/cvs (node:18471) [DEP0044] DeprecationWarning: The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.
 (Use `node --trace-deprecation ...` to show where the warning was created)
-[201 Created, 1.68kB, 84ms]
+[201 Created, 1.78kB, 129ms]
   ✓  CV file is uploaded
   ✓  DOCX CV has extracted text and structured data
 
 → List CVs
-  GET http://localhost:8080/api/cvs [200 OK, 2.24kB, 5ms]
+  GET http://localhost:8080/api/cvs [200 OK, 5.27kB, 10ms]
   ✓  CV list contains uploaded CV
 
 → Get CV by ID
-  GET http://localhost:8080/api/cvs/19 [200 OK, 1.67kB, 4ms]
+  GET http://localhost:8080/api/cvs/13 [200 OK, 1.78kB, 9ms]
   ✓  Get CV returns extracted profile
 
 → Create CV - business error
-  POST http://localhost:8080/api/cvs [400 Bad Request, 350B, 4ms]
+  POST http://localhost:8080/api/cvs [400 Bad Request, 454B, 11ms]
   ✓  Invalid CV is rejected
 
 → Delete JSON CV test record
-  DELETE http://localhost:8080/api/cvs/18 [204 No Content, 106B, 8ms]
+  DELETE http://localhost:8080/api/cvs/12 [204 No Content, 210B, 8ms]
   ✓  JSON CV test record is deleted
 
 → Create JD - success
-  POST http://localhost:8080/api/jds [201 Created, 612B, 5ms]
+  POST http://localhost:8080/api/jds [201 Created, 716B, 8ms]
   ✓  JD is created
   ✓  JD includes categorized requirements
 
 → Upload JD - TXT, PDF, or DOCX
-  POST http://localhost:8080/api/jds [201 Created, 1.52kB, 4ms]
+  POST http://localhost:8080/api/jds [201 Created, 1.63kB, 13ms]
   ✓  JD file is uploaded
   ✓  TXT JD contains extracted priorities
 
 → List JDs
-  GET http://localhost:8080/api/jds [200 OK, 2.45kB, 4ms]
+  GET http://localhost:8080/api/jds [200 OK, 4.62kB, 7ms]
   ✓  JD list contains uploaded JD
 
 → Get JD by ID
-  GET http://localhost:8080/api/jds/20 [200 OK, 1.52kB, 6ms]
+  GET http://localhost:8080/api/jds/13 [200 OK, 1.62kB, 11ms]
   ✓  Get JD returns extracted requirements
 
 → Delete JSON JD test record
-  DELETE http://localhost:8080/api/jds/19 [204 No Content, 106B, 3ms]
+  DELETE http://localhost:8080/api/jds/12 [204 No Content, 210B, 7ms]
   ✓  JSON JD test record is deleted
 
 → Create analysis
-  POST http://localhost:8080/api/analyses [201 Created, 7.1kB, 9ms]
+  POST http://localhost:8080/api/analyses [201 Created, 7.2kB, 24ms]
   ✓  Analysis is created
   ✓  Analysis is completed with a bounded match score
 
 → Get analysis
-  GET http://localhost:8080/api/analyses/32 [200 OK, 7.09kB, 4ms]
+  GET http://localhost:8080/api/analyses/31 [200 OK, 7.2kB, 11ms]
   ✓  Get analysis returns completed result
 
 → Get skill gaps
-  GET http://localhost:8080/api/analyses/32/skill-gaps [200 OK, 1.17kB, 4ms]
+  GET http://localhost:8080/api/analyses/31/skill-gaps [200 OK, 1.28kB, 10ms]
   ✓  Skill gaps endpoint returns a list
 
 → Get recommendations
-  GET http://localhost:8080/api/analyses/32/recommendations [200 OK, 2.96kB, 4ms]
+  GET http://localhost:8080/api/analyses/31/recommendations [200 OK, 3.07kB, 10ms]
   ✓  Recommendations endpoint returns a list
 
+→ Insights - event consumed from RabbitMQ
+  GET http://localhost:8080/api/insights/messages/analysis.completed:31 [200 OK, 405B, 13ms]
+  ✓  analysis.completed was consumed by insight-worker
+
+→ Insights - summary (queues, DLQ, duplicates)
+  GET http://localhost:8080/api/insights/summary [200 OK, 642B, 20ms]
+  ✓  Insight summary lists the queues
+
+→ Insights - skill demand
+  GET http://localhost:8080/api/insights/skill-demand [200 OK, 485B, 10ms]
+  ✓  Skill demand is a list
+
 → Analysis invalid input
-  POST http://localhost:8080/api/analyses [400 Bad Request, 308B, 4ms]
+  POST http://localhost:8080/api/analyses [400 Bad Request, 412B, 8ms]
   ✓  Invalid analysis input is rejected
 
 → Delete JD by ID
-  DELETE http://localhost:8080/api/jds/20 [204 No Content, 106B, 3ms]
+  DELETE http://localhost:8080/api/jds/13 [204 No Content, 210B, 8ms]
+  ✓  JD is deleted
 
 → Delete CV by ID
-  DELETE http://localhost:8080/api/cvs/19 [204 No Content, 106B, 5ms]
+  DELETE http://localhost:8080/api/cvs/13 [204 No Content, 210B, 11ms]
   ✓  CV is deleted
 
-┌─────────────────────────┬──────────────────┬─────────────────┐
-│                         │         executed │          failed │
-├─────────────────────────┼──────────────────┼─────────────────┤
-│              iterations │                1 │               0 │
-├─────────────────────────┼──────────────────┼─────────────────┤
-│                requests │               22 │               0 │
-├─────────────────────────┼──────────────────┼─────────────────┤
-│            test-scripts │               21 │               0 │
-├─────────────────────────┼──────────────────┼─────────────────┤
-│      prerequest-scripts │                0 │               0 │
-├─────────────────────────┼──────────────────┼─────────────────┤
-│              assertions │               26 │               0 │
-├─────────────────────────┴──────────────────┴─────────────────┤
-│ total run duration: 474ms                                    │
-├──────────────────────────────────────────────────────────────┤
-│ total data received: 28.69kB (approx)                        │
-├──────────────────────────────────────────────────────────────┤
-│ average response time: 8ms [min: 3ms, max: 84ms, s.d.: 16ms] │
-└──────────────────────────────────────────────────────────────┘
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │                26 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │                26 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │                31 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 2.3s                                       │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 35.24kB (approx)                          │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 15ms [min: 3ms, max: 129ms, s.d.: 23ms] │
+└────────────────────────────────────────────────────────────────┘

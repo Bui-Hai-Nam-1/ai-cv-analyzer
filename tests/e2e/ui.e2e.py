@@ -15,9 +15,14 @@ def case(tc, name):
         return run
     return wrap
 
-@case('TC-UI-01', 'dashboard loads, API status shows online')
+@case('TC-UI-01', 'login with JWT, dashboard loads, API status shows online')
 def t1(p):
-    p.goto(BASE); expect(p.locator('#status-text')).to_have_text('API đang hoạt động', timeout=5000)
+    p.goto(BASE)
+    expect(p.locator('#login-overlay')).to_be_visible(timeout=5000)  # JWT: login screen first
+    p.fill('#login-username', os.environ.get('AUTH_USER', 'admin')); p.fill('#login-password', os.environ.get('AUTH_PASSWORD', 'admin123'))
+    p.click('#login-form button[type=submit]')
+    expect(p.locator('#login-overlay')).to_be_hidden(timeout=5000)
+    expect(p.locator('#status-text')).to_have_text('API đang hoạt động', timeout=5000)
     expect(p.locator('#page-title')).to_have_text('Tổng quan')
 
 @case('TC-UI-02', 'sidebar navigation switches views')

@@ -31,7 +31,7 @@
           <strong>Hồ sơ của bạn, quyền kiểm soát của bạn</strong>
           <p>CV được lưu trong hệ thống riêng của dự án. AI chỉ được dùng khi bạn cấu hình API key.</p>
         </div>
-        <div class="user-chip"><span class="avatar">CL</span><span><strong>Career workspace</strong><small>Local development</small></span><span class="online-dot"></span></div>
+        <div class="user-chip"><span class="avatar" id="user-avatar">CL</span><span><strong id="user-name">Career workspace</strong><small id="user-role">Chưa đăng nhập</small></span><button type="button" class="text-button logout-button" id="logout-button" hidden>Đăng xuất</button></div>
       </div>
     </aside>
 
@@ -149,6 +149,20 @@
       </div>
       <p id="cv-progress-note">Phần trăm hiển thị là ước tính; sẽ hoàn tất khi hệ thống xử lý xong.</p>
     </div>
+  </div>
+  <div class="login-overlay" id="login-overlay" hidden>
+    <form class="login-card" id="login-form">
+      <span class="brand-mark">C</span>
+      <h2>Đăng nhập CareerLens</h2>
+      <p>API được bảo vệ bằng JWT tại API Gateway.</p>
+      <label class="field-label" for="login-username">Tên đăng nhập</label>
+      <input class="text-input" id="login-username" autocomplete="username" required value="admin">
+      <label class="field-label" for="login-password">Mật khẩu</label>
+      <input class="text-input" id="login-password" type="password" autocomplete="current-password" required>
+      <p class="login-error" id="login-error" hidden></p>
+      <button class="button button-primary button-wide" type="submit">Đăng nhập</button>
+      <small>Tài khoản demo: admin / admin123</small>
+    </form>
   </div>
 </body>
 </html>

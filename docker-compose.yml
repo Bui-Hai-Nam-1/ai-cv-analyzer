@@ -1,3 +1,5 @@
+# The API Gateway (8080) is the only public entry point; business services are reachable only
+# inside the Docker network. docker-compose.debug.yml publishes them for debugging.
 services:
   api-gateway:
     build: ./apps/api-gateway
@@ -8,17 +10,23 @@ services:
       CV_SERVICE_URL: http://cv-service:3001
       JD_SERVICE_URL: http://jd-service:3002
       ANALYSIS_SERVICE_URL: http://analysis-service:3003
+      INSIGHT_SERVICE_URL: http://insight-worker:3004
       PROXY_TIMEOUT_MS: ${PROXY_TIMEOUT_MS:-190000}
+      # JWT authentication at the gateway
+      AUTH_ENABLED: ${AUTH_ENABLED:-true}
+      JWT_SECRET: ${JWT_SECRET:-careerlens-dev-secret-change-me}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
+      AUTH_USERS: ${AUTH_USERS:-admin:admin123:admin,demo:demo123:user}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
     depends_on:
       - cv-service
       - jd-service
       - analysis-service
+      - insight-worker
     restart: unless-stopped
 
   cv-service:
     build: ./apps/cv-service
-    ports:
-      - "${CV_SERVICE_PORT:-3001}:3001"
     environment:
       PORT: 3001
       DATABASE_URL: postgres://${CV_DB_USER:-cv_user}:${CV_DB_PASSWORD:-cv_pass}@cv-db:5432/${CV_DB_NAME:-cv_db}
@@ -36,8 +44,6 @@ services:
 
   jd-service:
     build: ./apps/jd-service
-    ports:
-      - "${JD_SERVICE_PORT:-3002}:3002"
     environment:
       PORT: 3002
       DATABASE_URL: postgres://${JD_DB_USER:-jd_user}:${JD_DB_PASSWORD:-jd_pass}@jd-db:5432/${JD_DB_NAME:-jd_db}
@@ -52,8 +58,6 @@ services:
 
   analysis-service:
     build: ./apps/analysis-service
-    ports:
-      - "${ANALYSIS_SERVICE_PORT:-3003}:3003"
     environment:
       PORT: 3003
       DATABASE_URL: postgres://${ANALYSIS_DB_USER:-analysis_user}:${ANALYSIS_DB_PASSWORD:-analysis_pass}@analysis-db:5432/${ANALYSIS_DB_NAME:-analysis_db}
@@ -65,14 +69,66 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      # Circuit breaker per dependency (cv-service, jd-service)
+      CB_FAILURE_THRESHOLD: ${CB_FAILURE_THRESHOLD:-3}
+      CB_RESET_TIMEOUT_MS: ${CB_RESET_TIMEOUT_MS:-10000}
+      # analysis.completed events (transactional outbox -> RabbitMQ)
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-careerlens}:${RABBITMQ_PASSWORD:-careerlens}@rabbitmq:5672
     depends_on:
       analysis-db:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       cv-service:
         condition: service_started
       jd-service:
         condition: service_started
     restart: unless-stopped
+
+  insight-worker:
+    build: ./apps/insight-worker
+    environment:
+      PORT: 3004
+      DATABASE_URL: postgres://${INSIGHT_DB_USER:-insight_user}:${INSIGHT_DB_PASSWORD:-insight_pass}@insight-db:5432/${INSIGHT_DB_NAME:-insight_db}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-careerlens}:${RABBITMQ_PASSWORD:-careerlens}@rabbitmq:5672
+      MAX_RETRIES: ${MQ_MAX_RETRIES:-3}
+      RETRY_DELAY_MS: ${MQ_RETRY_DELAY_MS:-1000}
+    depends_on:
+      insight-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-careerlens}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-careerlens}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  insight-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${INSIGHT_DB_USER:-insight_user}
+      POSTGRES_PASSWORD: ${INSIGHT_DB_PASSWORD:-insight_pass}
+      POSTGRES_DB: ${INSIGHT_DB_NAME:-insight_db}
+    volumes:
+      - insight_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   cv-db:
     image: postgres:16-alpine
@@ -121,3 +177,5 @@ volumes:
   cv_uploads:
   jd_data:
   analysis_data:
+  insight_data:
+  rabbitmq_data:

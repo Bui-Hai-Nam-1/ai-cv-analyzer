@@ -1,6 +1,8 @@
 $kind: http-request
 url: "{{baseUrl}}/api/jds"
 method: POST
+headers:
+  Authorization: Bearer {{token}}
 body:
   type: formdata
   content:
@@ -24,4 +26,4 @@ scripts:
         pm.test('TXT JD contains extracted priorities', function () { pm.expect(jd.file_name).to.eql('sample-jd.txt'); pm.expect(jd.extracted_requirements).to.be.an('array').that.is.not.empty; pm.expect(jd.extracted_requirements.some(function (item) { return item.priority === 'nice_to_have'; })).to.eql(true); });
       }
     language: text/javascript
-order: 12000
+order: 13000

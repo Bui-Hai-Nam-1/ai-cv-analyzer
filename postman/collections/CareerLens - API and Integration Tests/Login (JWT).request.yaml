@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"username": "{{username}}", "password": "{{password}}"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Login returns a Bearer JWT', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().tokenType).to.eql('Bearer'); });
+      if (pm.response.code === 200) { pm.collectionVariables.set('token', pm.response.json().accessToken); }
+    language: text/javascript
+order: 5000

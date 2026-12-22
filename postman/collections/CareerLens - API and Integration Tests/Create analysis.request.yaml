@@ -3,6 +3,7 @@ url: "{{baseUrl}}/api/analyses"
 method: POST
 headers:
   Content-Type: application/json
+  Authorization: Bearer {{token}}
 body:
   type: text
   content: '{"cvId": {{cvId}}, "jdId": {{jdId}}}'
@@ -16,4 +17,4 @@ scripts:
         pm.test('Analysis is completed with a bounded match score', function () { pm.expect(analysis.status).to.eql('COMPLETED'); pm.expect(analysis.result.matchScore).to.be.within(0, 100); });
       }
     language: text/javascript
-order: 16000
+order: 17000

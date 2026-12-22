@@ -1,0 +1,17 @@
+{
+  "name": "insight-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Consumes analysis.completed events from RabbitMQ (idempotent, retry, DLQ) and builds skill-demand insights.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test",
+    "demo": "node src/demo.js"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.4",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

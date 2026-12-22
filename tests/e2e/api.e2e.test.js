@@ -2,6 +2,7 @@
 // Requires the stack to be running (docker compose up -d) or the 4 services started locally.
 //   BASE_URL=http://localhost:8080 node --test tests/e2e
 const test = require('node:test');
+const { before } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -14,7 +15,13 @@ const FIXTURES = path.join(ROOT, 'postman', 'fixtures');
 const ANALYSIS_DB = process.env.ANALYSIS_DATABASE_URL || 'postgres://analysis_user:analysis_pass@localhost:5432/analysis_db';
 const ctx = {};
 
+const AUTH_USER = process.env.AUTH_USER || 'admin';
+const AUTH_PASSWORD = process.env.AUTH_PASSWORD || 'admin123';
+
+// Every /api/* call carries the JWT obtained once in before(); pass { Authorization: '' } to send none.
 async function call(method, url, body, headers = {}) {
+  if (url.startsWith('/api/') && ctx.token && !('Authorization' in headers)) headers = { ...headers, Authorization: `Bearer ${ctx.token}` };
+  if (headers.Authorization === '') { headers = { ...headers }; delete headers.Authorization; }
   const options = { method, headers };
   if (body instanceof FormData) options.body = body;
   else if (typeof body === 'string') { options.body = body; options.headers['Content-Type'] = 'application/json'; }
@@ -40,6 +47,46 @@ async function startProcess(script, env, port) {
   child.kill();
   throw new Error(`${script} did not start`);
 }
+
+before(async () => {
+  const res = await fetch(`${BASE}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: AUTH_USER, password: AUTH_PASSWORD }) });
+  assert.equal(res.status, 200, 'login must succeed before the API tests');
+  ctx.token = (await res.json()).accessToken;
+});
+
+test('TC-AUTH-01 login returns a Bearer JWT; /health stays public', async () => {
+  assert.match(ctx.token, /^[\w-]+\.[\w-]+\.[\w-]+$/);
+  const claims = JSON.parse(Buffer.from(ctx.token.split('.')[1], 'base64url').toString());
+  assert.equal(claims.sub, AUTH_USER);
+  assert.equal(claims.iss, 'careerlens-gateway');
+  assert.ok(claims.exp > Date.now() / 1000);
+  assert.equal((await fetch(`${BASE}/health`)).status, 200);
+});
+
+test('TC-AUTH-02 wrong password is rejected with 401 INVALID_CREDENTIALS', async () => {
+  const res = await fetch(`${BASE}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: AUTH_USER, password: 'wrong-password' }) });
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error, 'INVALID_CREDENTIALS');
+});
+
+test('TC-AUTH-03 an /api/* call without a token returns 401 UNAUTHORIZED', async () => {
+  const res = await call('GET', '/api/cvs', undefined, { Authorization: '' });
+  assert.equal(res.status, 401);
+  assert.equal(res.data.error, 'UNAUTHORIZED');
+});
+
+test('TC-AUTH-04 a forged token (wrong signature) returns 401 INVALID_TOKEN', async () => {
+  const [header, payload] = ctx.token.split('.');
+  const res = await call('GET', '/api/cvs', undefined, { Authorization: `Bearer ${header}.${payload}.forged-signature` });
+  assert.equal(res.status, 401);
+  assert.equal(res.data.error, 'INVALID_TOKEN');
+});
+
+test('TC-AUTH-05 every request gets an X-Request-Id for tracing', async () => {
+  const res = await call('GET', '/api/cvs', undefined, { 'X-Request-Id': 'trace-e2e-001' });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('x-request-id'), 'trace-e2e-001');
+});
 
 test('TC-SYS-01 gateway health returns ok', async () => {
   const res = await call('GET', '/health');
@@ -273,7 +320,7 @@ test('TC-AN-09 deprecated /api/analysis alias still works', async () => {
 
 test('TC-RES-01 [BUG-006] CV Service down → 503 and the analysis is FAILED, not stuck PENDING', async () => {
   const child = await startProcess('apps/analysis-service/src/server.js', {
-    DATABASE_URL: ANALYSIS_DB, CV_SERVICE_URL: 'http://localhost:3999', JD_SERVICE_URL: 'http://localhost:3002',
+    DATABASE_URL: ANALYSIS_DB, CV_SERVICE_URL: 'http://localhost:3999', JD_SERVICE_URL: 'http://localhost:3999',
     HTTP_RETRIES: '1', HTTP_TIMEOUT_MS: '500', OPENAI_API_KEY: ''
   }, 3013);
   try {
@@ -290,7 +337,7 @@ test('TC-RES-01 [BUG-006] CV Service down → 503 and the analysis is FAILED, no
 test('TC-RES-02 slow CV Service → 504 UPSTREAM_TIMEOUT after retry', async () => {
   const slow = http.createServer(() => {}).listen(3998);
   const child = await startProcess('apps/analysis-service/src/server.js', {
-    DATABASE_URL: ANALYSIS_DB, CV_SERVICE_URL: 'http://localhost:3998', JD_SERVICE_URL: 'http://localhost:3002',
+    DATABASE_URL: ANALYSIS_DB, CV_SERVICE_URL: 'http://localhost:3998', JD_SERVICE_URL: 'http://localhost:3998',
     HTTP_RETRIES: '1', HTTP_TIMEOUT_MS: '300', OPENAI_API_KEY: ''
   }, 3014);
   try {
@@ -305,7 +352,7 @@ test('TC-RES-02 slow CV Service → 504 UPSTREAM_TIMEOUT after retry', async () 
 test('TC-RES-03 gateway returns 503 when an upstream service is unreachable', async () => {
   const child = await startProcess('apps/api-gateway/src/server.js', { CV_SERVICE_URL: 'http://localhost:3997' }, 8091);
   try {
-    const res = await fetch('http://localhost:8091/api/cvs');
+    const res = await fetch('http://localhost:8091/api/cvs', { headers: { Authorization: `Bearer ${ctx.token}` } });
     assert.equal(res.status, 503);
     assert.equal((await res.json()).error, 'UPSTREAM_UNAVAILABLE');
     const health = await fetch('http://localhost:8091/health/services');
@@ -314,6 +361,43 @@ test('TC-RES-03 gateway returns 503 when an upstream service is unreachable', as
     assert.equal(body.status, 'degraded');
     assert.equal(body.services['cv-service'].status, 'down');
   } finally { child.kill(); }
+});
+
+test('TC-CB-01 circuit breaker opens after 3 failures and then fails fast with UPSTREAM_CIRCUIT_OPEN', async () => {
+  const child = await startProcess('apps/analysis-service/src/server.js', {
+    DATABASE_URL: ANALYSIS_DB, CV_SERVICE_URL: 'http://localhost:3996', JD_SERVICE_URL: 'http://localhost:3996',
+    HTTP_RETRIES: '0', HTTP_TIMEOUT_MS: '500', CB_FAILURE_THRESHOLD: '3', CB_RESET_TIMEOUT_MS: '60000', OPENAI_API_KEY: '', RABBITMQ_URL: ''
+  }, 3015);
+  try {
+    const post = () => fetch('http://localhost:3015/analyses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cvId: ctx.docxCvId, jdId: ctx.fileJdId }) });
+    const codes = [];
+    for (let i = 0; i < 4; i++) codes.push((await (await post()).json()).error);
+    assert.deepEqual(codes.slice(0, 3), ['UPSTREAM_UNAVAILABLE', 'UPSTREAM_UNAVAILABLE', 'UPSTREAM_UNAVAILABLE']);
+    assert.equal(codes[3], 'UPSTREAM_CIRCUIT_OPEN');
+    const started = Date.now();
+    const fast = await post();
+    assert.equal(fast.status, 503);
+    assert.ok(Date.now() - started < 200, 'an open circuit must fail fast without calling the dependency');
+    const health = await (await fetch('http://localhost:3015/health')).json();
+    assert.equal(health.circuitBreakers.find(item => item.name === 'cv-service').state, 'OPEN');
+  } finally { child.kill(); }
+});
+
+test('TC-MQ-01 a completed analysis is published to RabbitMQ and consumed by insight-worker', async () => {
+  const messageId = `analysis.completed:${ctx.analysisId}`;
+  let res;
+  for (let i = 0; i < 30; i++) {
+    res = await call('GET', `/api/insights/messages/${encodeURIComponent(messageId)}`);
+    if (res.status === 200) break;
+    await new Promise(r => setTimeout(r, 300));
+  }
+  assert.equal(res.status, 200, 'the event should be processed within ~9 s');
+  assert.equal(res.data.analysisId, ctx.analysisId);
+  const demand = await call('GET', '/api/insights/skill-demand');
+  assert.ok(demand.data.skills.some(item => item.skill === 'Kubernetes'));
+  const summary = await call('GET', '/api/insights/summary');
+  assert.ok(summary.data.processedMessages >= 1);
+  assert.equal(summary.data.queues['insight.analysis-completed'].consumers, 1);
 });
 
 test('TC-DEL-01 delete JD then a second delete returns 404', async () => {
